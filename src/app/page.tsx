@@ -5,60 +5,61 @@ import { Header } from '@/components/Header';
 import { TaskForm } from '@/components/TaskForm';
 import { TaskList } from '@/components/TaskList';
 import type { Task, TaskFormData } from '@/lib/types';
+import { useAuth, useCollection, useFirestore, useMemoFirebase, useUser } from '@/firebase';
+import { initiateAnonymousSignIn } from '@/firebase/non-blocking-login';
+import { addDocumentNonBlocking, deleteDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { collection, doc } from 'firebase/firestore';
 
 export default function Home() {
-  const [tasks, setTasks] = useState<Task[]>([]);
-  const [isMounted, setIsMounted] = useState(false);
+  const { user, isUserLoading } = useUser();
+  const auth = useAuth();
+  const firestore = useFirestore();
 
   useEffect(() => {
-    setIsMounted(true);
-    try {
-      const storedTasks = localStorage.getItem('tasks');
-      if (storedTasks) {
-        setTasks(JSON.parse(storedTasks, (key, value) => {
-          if (key === 'dueDate' && value) {
-            return new Date(value);
-          }
-          return value;
-        }));
-      }
-    } catch (error) {
-      console.error("Failed to parse tasks from localStorage", error);
+    if (!user && !isUserLoading) {
+      initiateAnonymousSignIn(auth);
     }
-  }, []);
+  }, [user, isUserLoading, auth]);
 
-  useEffect(() => {
-    if (isMounted) {
-      localStorage.setItem('tasks', JSON.stringify(tasks));
-    }
-  }, [tasks, isMounted]);
+  const tasksCollection = useMemoFirebase(() => {
+    if (!user) return null;
+    return collection(firestore, 'users', user.uid, 'tasks');
+  }, [firestore, user]);
+
+  const { data: tasks, isLoading: areTasksLoading } = useCollection<Task>(tasksCollection);
 
   const addTask = (data: TaskFormData) => {
-    const newTask: Task = {
+    if (!tasksCollection) return;
+    const newTask: Omit<Task, 'id'> = {
       ...data,
-      id: crypto.randomUUID(),
       completed: false,
     };
-    setTasks(prevTasks => [newTask, ...prevTasks]);
+    addDocumentNonBlocking(tasksCollection, newTask);
   };
 
   const toggleTaskCompletion = (taskId: string) => {
-    setTasks(tasks.map(task =>
-      task.id === taskId ? { ...task, completed: !task.completed } : task
-    ));
+    if (!user) return;
+    const taskRef = doc(firestore, 'users', user.uid, 'tasks', taskId);
+    const task = tasks?.find(t => t.id === taskId);
+    if(task) {
+        updateDocumentNonBlocking(taskRef, { completed: !task.completed });
+    }
   };
 
   const deleteTask = (taskId: string) => {
-    setTasks(tasks.filter(task => task.id !== taskId));
+    if (!user) return;
+    const taskRef = doc(firestore, 'users', user.uid, 'tasks', taskId);
+    deleteDocumentNonBlocking(taskRef);
   };
   
   const updateTaskPriority = (taskId: string, priority: Task['priority']) => {
-    setTasks(tasks.map(task =>
-      task.id === taskId ? { ...task, priority } : task
-    ));
+    if (!user) return;
+    const taskRef = doc(firestore, 'users', user.uid, 'tasks', taskId);
+    updateDocumentNonBlocking(taskRef, { priority });
   };
 
   const { activeTasks, completedTasks } = useMemo(() => {
+    if (!tasks) return { activeTasks: [], completedTasks: [] };
     const priorityOrder = { high: 0, medium: 1, low: 2 };
     
     const active = tasks
@@ -68,7 +69,9 @@ export default function Home() {
           return priorityOrder[a.priority] - priorityOrder[b.priority];
         }
         if (a.dueDate && b.dueDate) {
-          return a.dueDate.getTime() - b.dueDate.getTime();
+          const aDate = a.dueDate instanceof Date ? a.dueDate : (a.dueDate as any).toDate();
+          const bDate = b.dueDate instanceof Date ? b.dueDate : (b.dueDate as any).toDate();
+          return aDate.getTime() - bDate.getTime();
         }
         if (a.dueDate) return -1;
         if (b.dueDate) return 1;
@@ -77,12 +80,16 @@ export default function Home() {
 
     const completed = tasks
         .filter(task => task.completed)
-        .sort((a, b) => new Date(b.dueDate || 0).getTime() - new Date(a.dueDate || 0).getTime());
+        .sort((a, b) => {
+            const aDate = a.dueDate instanceof Date ? a.dueDate : (a.dueDate as any)?.toDate();
+            const bDate = b.dueDate instanceof Date ? b.dueDate : (b.dueDate as any)?.toDate();
+            return (bDate?.getTime() || 0) - (aDate?.getTime() || 0);
+        });
 
     return { activeTasks: active, completedTasks: completed };
   }, [tasks]);
 
-  if (!isMounted) {
+  if (isUserLoading || areTasksLoading) {
     return (
       <div className="flex flex-col min-h-screen bg-background">
         <Header />

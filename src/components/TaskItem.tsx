@@ -39,6 +39,8 @@ export function TaskItem({ task, onToggleCompletion, onDelete, onUpdatePriority 
   const PriorityIcon = priorityConfig[task.priority].icon;
   const priorityClassName = priorityConfig[task.priority].className;
 
+  const dueDate = task.dueDate instanceof Date ? task.dueDate : (task.dueDate as any)?.toDate();
+
   return (
     <>
     <div className={cn(
@@ -63,13 +65,13 @@ export function TaskItem({ task, onToggleCompletion, onDelete, onUpdatePriority 
           {task.description}
         </label>
         <div className="flex items-center flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-          {task.dueDate && (
+          {dueDate && (
             <div className={cn(
                 "flex items-center gap-1.5",
-                isPast(task.dueDate) && !task.completed && "text-destructive"
+                isPast(dueDate) && !task.completed && "text-destructive"
             )}>
               <CalendarDays className="h-4 w-4" />
-              <span>{format(task.dueDate, 'MMM d, yyyy')}</span>
+              <span>{format(dueDate, 'MMM d, yyyy')}</span>
             </div>
           )}
           <div className={cn("flex items-center gap-1.5", priorityClassName)}>
