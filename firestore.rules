@@ -111,7 +111,8 @@ service cloud.firestore {
      * @principle   Restricts all access to a user's own data tree, enforcing strict data ownership.
      */
     match /users/{userId}/tasks/{taskId} {
-      allow read: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId);
       allow create: if isValidNewTask(userId, taskId);
       allow update: if isValidTaskUpdate(userId);
       allow delete: if isExistingOwner(userId);
