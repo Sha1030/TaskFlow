@@ -6,10 +6,6 @@
       "type": "object",
       "description": "Represents a task in the TaskFlow application.",
       "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the Task entity."
-        },
         "description": {
           "type": "string",
           "description": "Detailed description of the task."
@@ -29,7 +25,6 @@
         }
       },
       "required": [
-        "id",
         "description",
         "dueDate",
         "priority",

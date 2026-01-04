@@ -7,9 +7,8 @@ import { TaskForm } from '@/components/TaskForm';
 import { TaskList } from '@/components/TaskList';
 import type { Task, TaskFormData } from '@/lib/types';
 import { useAuth, useCollection, useFirestore, useMemoFirebase, useUser } from '@/firebase';
-import { initiateAnonymousSignIn } from '@/firebase/non-blocking-login';
 import { addDocumentNonBlocking, deleteDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase/non-blocking-updates';
-import { collection, doc } from 'firebase/firestore';
+import { collection, doc, serverTimestamp } from 'firebase/firestore';
 
 export default function Home() {
   const { user, isUserLoading } = useUser();
@@ -32,9 +31,10 @@ export default function Home() {
 
   const addTask = (data: TaskFormData) => {
     if (!tasksCollection) return;
-    const newTask: Omit<Task, 'id'> = {
+    const newTask = {
       ...data,
       completed: false,
+      createdAt: serverTimestamp(),
     };
     addDocumentNonBlocking(tasksCollection, newTask);
   };
