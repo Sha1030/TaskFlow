@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
+import { useRouter } from 'next/navigation';
 import { Header } from '@/components/Header';
 import { TaskForm } from '@/components/TaskForm';
 import { TaskList } from '@/components/TaskList';
@@ -14,12 +15,13 @@ export default function Home() {
   const { user, isUserLoading } = useUser();
   const auth = useAuth();
   const firestore = useFirestore();
+  const router = useRouter();
 
   useEffect(() => {
-    if (!user && !isUserLoading) {
-      initiateAnonymousSignIn(auth);
+    if (!isUserLoading && !user) {
+      router.push('/login');
     }
-  }, [user, isUserLoading, auth]);
+  }, [user, isUserLoading, router]);
 
   const tasksCollection = useMemoFirebase(() => {
     if (!user) return null;
@@ -89,10 +91,9 @@ export default function Home() {
     return { activeTasks: active, completedTasks: completed };
   }, [tasks]);
 
-  if (isUserLoading || areTasksLoading) {
+  if (isUserLoading || areTasksLoading || !user) {
     return (
       <div className="flex flex-col min-h-screen bg-background">
-        <Header />
         <div className="flex-grow flex items-center justify-center">
           <div className="loader ease-linear rounded-full border-4 border-t-4 border-gray-200 h-12 w-12 mb-4"></div>
         </div>
