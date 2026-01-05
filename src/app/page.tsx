@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { Header } from '@/components/Header';
 import { TaskForm } from '@/components/TaskForm';
@@ -16,11 +16,32 @@ export default function Home() {
   const firestore = useFirestore();
   const router = useRouter();
 
+  const [notificationPermission, setNotificationPermission] = useState('default');
+  const [notifiedTaskIds, setNotifiedTaskIds] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && 'Notification' in window) {
+      setNotificationPermission(Notification.permission);
+    }
+  }, []);
+
+  const requestNotificationPermission = useCallback(() => {
+    if (typeof window !== 'undefined' && 'Notification' in window) {
+      if (Notification.permission === 'default') {
+        Notification.requestPermission().then(permission => {
+          setNotificationPermission(permission);
+        });
+      }
+    }
+  }, []);
+
   useEffect(() => {
     if (!isUserLoading && !user) {
       router.push('/login');
+    } else if (user) {
+        requestNotificationPermission();
     }
-  }, [user, isUserLoading, router]);
+  }, [user, isUserLoading, router, requestNotificationPermission]);
 
   const tasksCollection = useMemoFirebase(() => {
     if (!user) return null;
@@ -28,6 +49,37 @@ export default function Home() {
   }, [firestore, user]);
 
   const { data: tasks, isLoading: areTasksLoading } = useCollection<Task>(tasksCollection);
+  
+  useEffect(() => {
+    const checkDuesTasks = () => {
+        if (!tasks || notificationPermission !== 'granted') return;
+
+        const now = new Date();
+        tasks.forEach(task => {
+            if (task.completed || notifiedTaskIds.has(task.id)) return;
+
+            const dueDate = task.dueDate instanceof Date ? task.dueDate : (task.dueDate as any)?.toDate();
+            if (dueDate && dueDate > now) {
+                const timeDiff = dueDate.getTime() - now.getTime();
+                const minutesUntilDue = timeDiff / (1000 * 60);
+
+                if (minutesUntilDue > 0 && minutesUntilDue <= 1) {
+                    new Notification('Task Reminder', {
+                        body: `Your task "${task.description}" is due now.`,
+                        icon: '/logo.svg'
+                    });
+                    setNotifiedTaskIds(prev => new Set(prev).add(task.id));
+                }
+            }
+        });
+    }
+
+    const intervalId = setInterval(checkDuesTasks, 60000); // Check every minute
+
+    return () => clearInterval(intervalId);
+
+  }, [tasks, notificationPermission, notifiedTaskIds]);
+
 
   const addTask = (data: TaskFormData) => {
     if (!tasksCollection) return;
@@ -106,6 +158,14 @@ export default function Home() {
       <Header />
       <main className="flex-grow container mx-auto p-4 md:p-8">
         <div className="max-w-3xl mx-auto grid gap-8">
+          {notificationPermission === 'default' && (
+            <div className="bg-muted border border-border rounded-lg p-4 flex items-center justify-between">
+                <p className="text-sm text-muted-foreground">Enable notifications to get task reminders.</p>
+                <button onClick={requestNotificationPermission} className="bg-primary text-primary-foreground px-4 py-2 rounded-md text-sm">
+                    Enable
+                </button>
+            </div>
+          )}
           <TaskForm onAddTask={addTask} />
           
           <TaskList
