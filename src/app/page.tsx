@@ -85,17 +85,15 @@ export default function Home() {
 
   const addTask = (data: TaskFormData) => {
     if (!tasksCollection) return;
-    // Generate a new document reference with a unique ID
     const newDocRef = doc(tasksCollection);
     
     const newTask = {
       ...data,
-      id: newDocRef.id, // Assign the unique ID to the task data
+      id: newDocRef.id,
       completed: false,
       createdAt: serverTimestamp(),
     };
     
-    // Use setDocumentNonBlocking with the new reference
     setDocumentNonBlocking(newDocRef, newTask, {});
   };
 
@@ -127,17 +125,20 @@ export default function Home() {
     const active = tasks
       .filter(task => !task.completed)
       .sort((a, b) => {
-        if (priorityOrder[a.priority] !== priorityOrder[b.priority]) {
-          return priorityOrder[a.priority] - priorityOrder[b.priority];
+        const aDate = a.dueDate ? (a.dueDate instanceof Date ? a.dueDate : (a.dueDate as any).toDate()) : null;
+        const bDate = b.dueDate ? (b.dueDate instanceof Date ? b.dueDate : (b.dueDate as any).toDate()) : null;
+
+        if (aDate && bDate) {
+          const dateDiff = aDate.getTime() - bDate.getTime();
+          if (dateDiff !== 0) return dateDiff;
+        } else if (aDate) {
+          return -1; // a has a date, b does not, so a comes first
+        } else if (bDate) {
+          return 1;  // b has a date, a does not, so b comes first
         }
-        if (a.dueDate && b.dueDate) {
-          const aDate = a.dueDate instanceof Date ? a.dueDate : (a.dueDate as any).toDate();
-          const bDate = b.dueDate instanceof Date ? b.dueDate : (b.dueDate as any).toDate();
-          return aDate.getTime() - bDate.getTime();
-        }
-        if (a.dueDate) return -1;
-        if (b.dueDate) return 1;
-        return 0;
+        
+        // If dates are the same or neither have dates, sort by priority
+        return priorityOrder[a.priority] - priorityOrder[b.priority];
       });
 
     const completed = tasks
@@ -165,26 +166,27 @@ export default function Home() {
     <div className="flex flex-col min-h-screen bg-background text-foreground">
       <Header />
       <main className="flex-grow container mx-auto p-4 md:p-8">
-        <div className="max-w-3xl mx-auto grid gap-8">
-          {notificationPermission === 'default' && (
-            <div className="bg-muted border border-border rounded-lg p-4 flex items-center justify-between">
-                <p className="text-sm text-muted-foreground">Enable notifications to get task reminders.</p>
-                <button onClick={requestNotificationPermission} className="bg-primary text-primary-foreground px-4 py-2 rounded-md text-sm">
-                    Enable
-                </button>
-            </div>
-          )}
-          <TaskForm onAddTask={addTask} />
-          
-          <TaskList
-            title="To-Do"
-            tasks={activeTasks}
-            onToggleCompletion={toggleTaskCompletion}
-            onDelete={deleteTask}
-            onUpdatePriority={updateTaskPriority}
-          />
+        <div className="max-w-6xl mx-auto grid gap-8">
+          <div className="max-w-3xl mx-auto w-full grid gap-8">
+            {notificationPermission === 'default' && (
+              <div className="bg-muted border border-border rounded-lg p-4 flex items-center justify-between">
+                  <p className="text-sm text-muted-foreground">Enable notifications to get task reminders.</p>
+                  <button onClick={requestNotificationPermission} className="bg-primary text-primary-foreground px-4 py-2 rounded-md text-sm">
+                      Enable
+                  </button>
+              </div>
+            )}
+            <TaskForm onAddTask={addTask} />
+          </div>
 
-          {completedTasks.length > 0 && (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
+            <TaskList
+              title="To-Do"
+              tasks={activeTasks}
+              onToggleCompletion={toggleTaskCompletion}
+              onDelete={deleteTask}
+              onUpdatePriority={updateTaskPriority}
+            />
             <TaskList
               title="Completed"
               tasks={completedTasks}
@@ -192,7 +194,7 @@ export default function Home() {
               onDelete={deleteTask}
               onUpdatePriority={updateTaskPriority}
             />
-          )}
+          </div>
         </div>
       </main>
     </div>
