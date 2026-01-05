@@ -26,15 +26,12 @@ import {
 } from '@/components/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
-import { useState } from 'react';
 
 type TaskFormProps = {
   onAddTask: (data: TaskFormData) => void;
 };
 
 export function TaskForm({ onAddTask }: TaskFormProps) {
-  const [isCalendarOpen, setIsCalendarOpen] = useState(false);
-
   const form = useForm<TaskFormData>({
     resolver: zodResolver(taskSchema),
     defaultValues: {
@@ -90,7 +87,7 @@ export function TaskForm({ onAddTask }: TaskFormProps) {
             name="dueDate"
             render={({ field }) => (
               <FormItem className="flex flex-col flex-1">
-                <Popover open={isCalendarOpen} onOpenChange={setIsCalendarOpen}>
+                <Popover>
                   <PopoverTrigger asChild>
                     <FormControl>
                       <Button
@@ -113,10 +110,7 @@ export function TaskForm({ onAddTask }: TaskFormProps) {
                     <Calendar
                       mode="single"
                       selected={field.value}
-                      onSelect={(date) => {
-                        field.onChange(date);
-                        setIsCalendarOpen(false);
-                      }}
+                      onSelect={field.onChange}
                       initialFocus
                     />
                   </PopoverContent>
