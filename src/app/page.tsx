@@ -1,42 +1,19 @@
 'use client';
 
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { Header } from '@/components/Header';
-import { TaskForm } from '@/components/TaskForm';
-import { TaskList } from '@/components/TaskList';
-import type { Task, TaskFormData } from '@/lib/types';
-import { useAuth, useCollection, useFirestore, useMemoFirebase, useUser } from '@/firebase';
-import { addDocumentNonBlocking, deleteDocumentNonBlocking, setDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase/non-blocking-updates';
-import { collection, doc, serverTimestamp } from 'firebase/firestore';
+import { useCollection, useFirestore, useMemoFirebase, useUser } from '@/firebase';
+import { collection } from 'firebase/firestore';
+import type { Task } from '@/lib/types';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { ClipboardCheck, ListTodo, AlertCircle, Clock } from 'lucide-react';
+import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip } from 'recharts';
+import { isToday } from 'date-fns';
 
-export default function Home() {
+export default function DashboardPage() {
   const { user, isUserLoading } = useUser();
-  const auth = useAuth();
   const firestore = useFirestore();
   const router = useRouter();
-
-  const [notificationPermission, setNotificationPermission] = useState('default');
-  const [notifiedTaskIds, setNotifiedTaskIds] = useState<Set<string>>(new Set());
-
-  // This effect now handles all browser-specific Notification API logic.
-  useEffect(() => {
-    // Ensure this runs only on the client.
-    if (typeof window !== 'undefined' && 'Notification' in window) {
-      // Set initial permission state.
-      setNotificationPermission(Notification.permission);
-    }
-  }, []);
-
-  const requestNotificationPermission = useCallback(() => {
-    if (typeof window !== 'undefined' && 'Notification' in window) {
-      if (Notification.permission === 'default') {
-        Notification.requestPermission().then(permission => {
-          setNotificationPermission(permission);
-        });
-      }
-    }
-  }, []);
 
   useEffect(() => {
     if (!isUserLoading && !user) {
@@ -50,153 +27,137 @@ export default function Home() {
   }, [firestore, user]);
 
   const { data: tasks, isLoading: areTasksLoading } = useCollection<Task>(tasksCollection);
-  
-  useEffect(() => {
-    const checkDuesTasks = () => {
-        if (typeof window === 'undefined' || !('Notification' in window)) return;
-        if (!tasks || Notification.permission !== 'granted') return;
 
-        const now = new Date();
-        tasks.forEach(task => {
-            if (task.completed || notifiedTaskIds.has(task.id)) return;
-
-            const dueDate = task.dueDate instanceof Date ? task.dueDate : (task.dueDate as any)?.toDate();
-            if (dueDate && dueDate > now) {
-                const timeDiff = dueDate.getTime() - now.getTime();
-                const minutesUntilDue = timeDiff / (1000 * 60);
-
-                if (minutesUntilDue > 0 && minutesUntilDue <= 1) {
-                    new Notification('Task Reminder', {
-                        body: `Your task "${task.description}" is due now.`,
-                        icon: '/logo.svg'
-                    });
-                    setNotifiedTaskIds(prev => new Set(prev).add(task.id));
-                }
-            }
-        });
+  const stats = useMemo(() => {
+    if (!tasks) {
+      return {
+        total: 0,
+        completed: 0,
+        pending: 0,
+        dueToday: 0,
+        priorityCounts: { high: 0, medium: 0, low: 0 },
+      };
     }
 
-    const intervalId = setInterval(checkDuesTasks, 60000); // Check every minute
+    const priorityCounts = { high: 0, medium: 0, low: 0 };
+    let dueToday = 0;
 
-    return () => clearInterval(intervalId);
-
-  }, [tasks, notifiedTaskIds]);
-
-
-  const addTask = (data: TaskFormData) => {
-    if (!tasksCollection) return;
-    const newDocRef = doc(tasksCollection);
-    
-    const newTask = {
-      ...data,
-      id: newDocRef.id,
-      completed: false,
-      createdAt: serverTimestamp(),
-    };
-    
-    setDocumentNonBlocking(newDocRef, newTask, {});
-  };
-
-  const toggleTaskCompletion = (taskId: string) => {
-    if (!user) return;
-    const taskRef = doc(firestore, 'users', user.uid, 'tasks', taskId);
-    const task = tasks?.find(t => t.id === taskId);
-    if(task) {
-        updateDocumentNonBlocking(taskRef, { completed: !task.completed });
-    }
-  };
-
-  const deleteTask = (taskId: string) => {
-    if (!user) return;
-    const taskRef = doc(firestore, 'users', user.uid, 'tasks', taskId);
-    deleteDocumentNonBlocking(taskRef);
-  };
-  
-  const updateTaskPriority = (taskId: string, priority: Task['priority']) => {
-    if (!user) return;
-    const taskRef = doc(firestore, 'users', user.uid, 'tasks', taskId);
-    updateDocumentNonBlocking(taskRef, { priority });
-  };
-
-  const { activeTasks, completedTasks } = useMemo(() => {
-    if (!tasks) return { activeTasks: [], completedTasks: [] };
-    const priorityOrder = { high: 0, medium: 1, low: 2 };
-    
-    const active = tasks
-      .filter(task => !task.completed)
-      .sort((a, b) => {
-        const aDate = a.dueDate ? (a.dueDate instanceof Date ? a.dueDate : (a.dueDate as any).toDate()) : null;
-        const bDate = b.dueDate ? (b.dueDate instanceof Date ? b.dueDate : (b.dueDate as any).toDate()) : null;
-
-        if (aDate && bDate) {
-          const dateDiff = aDate.getTime() - bDate.getTime();
-          if (dateDiff !== 0) return dateDiff;
-        } else if (aDate) {
-          return -1; // a has a date, b does not, so a comes first
-        } else if (bDate) {
-          return 1;  // b has a date, a does not, so b comes first
+    tasks.forEach(task => {
+      if (!task.completed) {
+        priorityCounts[task.priority]++;
+        const dueDate = task.dueDate instanceof Date ? task.dueDate : (task.dueDate as any)?.toDate();
+        if (dueDate && isToday(dueDate)) {
+          dueToday++;
         }
-        
-        // If dates are the same or neither have dates, sort by priority
-        return priorityOrder[a.priority] - priorityOrder[b.priority];
-      });
+      }
+    });
 
-    const completed = tasks
-        .filter(task => task.completed)
-        .sort((a, b) => {
-            const aDate = a.dueDate instanceof Date ? a.dueDate : (a.dueDate as any)?.toDate();
-            const bDate = b.dueDate instanceof Date ? b.dueDate : (b.dueDate as any)?.toDate();
-            return (bDate?.getTime() || 0) - (aDate?.getTime() || 0);
-        });
-
-    return { activeTasks: active, completedTasks: completed };
+    return {
+      total: tasks.length,
+      completed: tasks.filter(t => t.completed).length,
+      pending: tasks.filter(t => !t.completed).length,
+      dueToday: dueToday,
+      priorityCounts: [
+        { name: 'High', count: priorityCounts.high, fill: 'hsl(var(--destructive))' },
+        { name: 'Medium', count: priorityCounts.medium, fill: 'hsl(var(--primary))' },
+        { name: 'Low', count: priorityCounts.low, fill: 'hsl(var(--muted-foreground))' },
+      ],
+    };
   }, [tasks]);
 
   if (isUserLoading || areTasksLoading || !user) {
     return (
-      <div className="flex flex-col min-h-screen bg-background">
-        <div className="flex-grow flex items-center justify-center">
-          <div className="loader ease-linear rounded-full border-4 border-t-4 border-gray-200 h-12 w-12 mb-4"></div>
-        </div>
+      <div className="flex-grow flex items-center justify-center">
+        <div className="loader ease-linear rounded-full border-4 border-t-4 border-gray-200 h-12 w-12"></div>
       </div>
     );
   }
-  
-  return (
-    <div className="flex flex-col min-h-screen bg-background text-foreground">
-      <Header />
-      <main className="flex-grow container mx-auto p-4 md:p-8">
-        <div className="max-w-6xl mx-auto grid gap-8">
-          <div className="max-w-3xl mx-auto w-full grid gap-8">
-            {notificationPermission === 'default' && (
-              <div className="bg-muted border border-border rounded-lg p-4 flex items-center justify-between">
-                  <p className="text-sm text-muted-foreground">Enable notifications to get task reminders.</p>
-                  <button onClick={requestNotificationPermission} className="bg-primary text-primary-foreground px-4 py-2 rounded-md text-sm">
-                      Enable
-                  </button>
-              </div>
-            )}
-            <TaskForm onAddTask={addTask} />
-          </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
-            <TaskList
-              title="To-Do"
-              tasks={activeTasks}
-              onToggleCompletion={toggleTaskCompletion}
-              onDelete={deleteTask}
-              onUpdatePriority={updateTaskPriority}
-            />
-            <TaskList
-              title="Completed"
-              tasks={completedTasks}
-              onToggleCompletion={toggleTaskCompletion}
-              onDelete={deleteTask}
-              onUpdatePriority={updateTaskPriority}
-            />
-          </div>
+  return (
+    <main className="flex-grow container mx-auto p-4 md:p-8">
+      <div className="space-y-8">
+        <header>
+          <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
+          <p className="text-muted-foreground">A quick overview of your tasks.</p>
+        </header>
+
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Total Tasks</CardTitle>
+              <ListTodo className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{stats.total}</div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Completed</CardTitle>
+              <ClipboardCheck className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{stats.completed}</div>
+              <p className="text-xs text-muted-foreground">out of {stats.total} tasks</p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Pending Tasks</CardTitle>
+              <AlertCircle className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{stats.pending}</div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Due Today</CardTitle>
+              <Clock className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{stats.dueToday}</div>
+            </CardContent>
+          </Card>
         </div>
-      </main>
-    </div>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Pending Tasks by Priority</CardTitle>
+            <p className="text-sm text-muted-foreground">A breakdown of your active tasks.</p>
+          </CardHeader>
+          <CardContent className="h-80">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={stats.priorityCounts}>
+                <XAxis
+                  dataKey="name"
+                  stroke="#888888"
+                  fontSize={12}
+                  tickLine={false}
+                  axisLine={false}
+                />
+                <YAxis
+                  stroke="#888888"
+                  fontSize={12}
+                  tickLine={false}
+                  axisLine={false}
+                  allowDecimals={false}
+                  width={20}
+                />
+                <Tooltip
+                  cursor={{ fill: 'hsl(var(--muted))' }}
+                  contentStyle={{ 
+                    backgroundColor: 'hsl(var(--background))', 
+                    border: '1px solid hsl(var(--border))', 
+                    borderRadius: 'var(--radius)' 
+                  }}
+                />
+                <Bar dataKey="count" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+      </div>
+    </main>
   );
 }
