@@ -9,12 +9,14 @@ import type { Task, TaskFormData } from '@/lib/types';
 import { useAuth, useCollection, useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { addDocumentNonBlocking, deleteDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { collection, doc, serverTimestamp } from 'firebase/firestore';
+import { isWithinInterval, addDays } from 'date-fns';
 
 export default function Home() {
   const { user, isUserLoading } = useUser();
   const auth = useAuth();
   const firestore = useFirestore();
   const router = useRouter();
+  const [notifiedTaskIds, setNotifiedTaskIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     if (!isUserLoading && !user) {
@@ -22,12 +24,38 @@ export default function Home() {
     }
   }, [user, isUserLoading, router]);
 
+  useEffect(() => {
+    if ("Notification" in window && Notification.permission !== "granted" && Notification.permission !== "denied") {
+      Notification.requestPermission();
+    }
+  }, []);
+
   const tasksCollection = useMemoFirebase(() => {
     if (!user) return null;
     return collection(firestore, 'users', user.uid, 'tasks');
   }, [firestore, user]);
 
   const { data: tasks, isLoading: areTasksLoading } = useCollection<Task>(tasksCollection);
+
+  useEffect(() => {
+    if (tasks && Notification.permission === "granted") {
+      const now = new Date();
+      const oneDayFromNow = addDays(now, 1);
+
+      tasks.forEach(task => {
+        if (!task.completed && task.dueDate && !notifiedTaskIds.has(task.id)) {
+          const dueDate = task.dueDate instanceof Date ? task.dueDate : (task.dueDate as any).toDate();
+          if (isWithinInterval(dueDate, { start: now, end: oneDayFromNow })) {
+            new Notification('Upcoming Task Reminder', {
+              body: `Your task "${task.description}" is due soon!`,
+              icon: '/favicon.ico'
+            });
+            setNotifiedTaskIds(prev => new Set(prev).add(task.id));
+          }
+        }
+      });
+    }
+  }, [tasks, notifiedTaskIds]);
 
   const addTask = (data: TaskFormData) => {
     if (!tasksCollection) return;
