@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import {
   Form,
   FormControl,
+  FormLabel,
   FormField,
   FormItem,
   FormMessage,
@@ -54,6 +55,7 @@ export function TaskForm({ onAddTask }: TaskFormProps) {
           name="description"
           render={({ field }) => (
             <FormItem>
+              <FormLabel className="sr-only">Task Description</FormLabel>
               <FormControl>
                 <Input placeholder="What do you need to do?" {...field} />
               </FormControl>
@@ -61,12 +63,13 @@ export function TaskForm({ onAddTask }: TaskFormProps) {
             </FormItem>
           )}
         />
-        <div className="flex flex-col sm:flex-row gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <FormField
             control={form.control}
             name="priority"
             render={({ field }) => (
-              <FormItem className="flex-1">
+              <FormItem>
+                <FormLabel>Priority</FormLabel>
                 <Select onValueChange={field.onChange} defaultValue={field.value}>
                   <FormControl>
                     <SelectTrigger>
@@ -86,7 +89,8 @@ export function TaskForm({ onAddTask }: TaskFormProps) {
             control={form.control}
             name="dueDate"
             render={({ field }) => (
-              <FormItem className="flex flex-col flex-1">
+              <FormItem className="flex flex-col">
+                <FormLabel>Due Date</FormLabel>
                 <Popover>
                   <PopoverTrigger asChild>
                     <FormControl>
