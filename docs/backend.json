@@ -4,7 +4,7 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Task",
       "type": "object",
-      "description": "Represents a task in the TaskFlow application.",
+      "description": "Represents a task with a description, due date, priority, and completion status.",
       "properties": {
         "id": {
           "type": "string",
@@ -21,7 +21,8 @@
         },
         "priority": {
           "type": "string",
-          "description": "The priority level of the task (e.g., high, medium, low)."
+          "description": "The priority level of the task (e.g., high, medium, low).",
+          "format": "string"
         },
         "completed": {
           "type": "boolean",
@@ -40,8 +41,7 @@
   "auth": {
     "providers": [
       "password",
-      "anonymous",
-      "phone"
+      "anonymous"
     ]
   },
   "firestore": {
@@ -53,7 +53,7 @@
           "schema": {
             "$ref": "#/backend/entities/Task"
           },
-          "description": "Stores tasks owned by a specific user. Access is restricted to the user identified by {userId}.",
+          "description": "Stores tasks owned by a specific user. Uses path-based ownership, which provides inherent Authorization Independence.",
           "params": [
             {
               "name": "userId",
@@ -67,6 +67,6 @@
         }
       }
     ],
-    "reasoning": "The Firestore structure is designed to support the TaskFlow application's requirements while adhering to the principles of Authorization Independence, Clarity of Intent, and DBAC (Database-Based Access Control). It prioritizes path-based ownership for user tasks, enabling secure and efficient security rules. Segregation is used to isolate user-specific task data. Authorization independence is achieved because tasks can only be created, read, updated and deleted by the task's owner, which is implicit from the path."
+    "reasoning": "The Firestore structure is designed to store tasks associated with individual users. It utilizes path-based ownership for private user data, placing tasks under `/users/{userId}/tasks/{taskId}`. This approach ensures that tasks are directly linked to their respective users, simplifying security rules and enabling efficient data retrieval. Authorization Independence is achieved inherently due to the path-based ownership; each task's access is determined solely by the user ID in the path, without requiring `get()` calls to parent documents. The design supports the core QAP requirement of securely listing tasks by segregating user-specific data into individual user subcollections, enabling rules to be scoped to the user's context."
   }
 }
