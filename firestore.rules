@@ -1,46 +1,41 @@
 /**
+ * This ruleset enforces a strict user-ownership model for the TaskFlow application.
+ *
  * Core Philosophy:
- * This ruleset enforces a strict user-ownership model where each user's data is
- * stored in a private subcollection, completely isolated from other users.
- * All operations (read, write, delete) are restricted to the authenticated owner
- * of the data.
+ * The security model is designed around user privacy and data isolation. Each user
+ * has a dedicated data tree, and all access is restricted to the authenticated
+ * owner of that tree. There is no concept of public data or shared access in this
+ * version. Cross-user data access is strictly forbidden.
  *
  * Data Structure:
- * All application data is organized hierarchically under a user-specific path:
- * /users/{userId}/tasks/{taskId}
- * This structure leverages path-based ownership, which is both secure and performant
- * as it avoids extra database lookups (`get()`) for authorization checks.
+ * All user-specific data, such as tasks, is nested within a user-specific
+ * subcollection. The hierarchical path is `/users/{userId}/tasks/{taskId}`.
+ * This structure makes ownership checks fast and efficient, as they are based
+ * directly on the document path.
  *
  * Key Security Decisions:
- * - User data is strictly private. There is no mechanism for sharing data or
- *   for one user to view another user's data.
- * - Listing documents is only permitted within a user's own data tree. This
- *   prevents any possibility of listing other users' tasks.
- * - The default security posture is 'deny all'. Access is only granted if a
- *   rule explicitly allows it for the document owner.
- *
- * Denormalization for Authorization:
- * This ruleset uses path-based authorization, which is a form of denormalization
- * where the owner's ID (`userId`) is part of the document path. This is the most
- * efficient method for securing user-owned subcollections, as ownership can be
- * verified directly from the request path without reading any other documents.
- *
- * Structural Segregation:
- * The design uses structural segregation by default, nesting all private task
- * data within a user-specific subcollection. This makes it impossible for client
- * queries to accidentally cross user data boundaries, providing a strong
- * security guarantee at the structural level.
+ * - User Isolation: A user can only ever read or write data within their own
+ *   `/users/{userId}` path.
+ * - No User Enumeration: Listing the top-level `/users` collection is disallowed
+ *   to prevent scraping user information.
+ * - Ownership is Immutable: Relational integrity is enforced by ensuring that
+ *   critical identifiers linking a document to its path cannot be changed
+ *   after creation.
+ * - Prototyping Flexibility: While authorization is strict, the rules do not
+ *   validate the specific shape or data types of task content (e.g., description,
+ *   priority). This allows for rapid iteration on the frontend application without
+ *   requiring constant backend rule changes.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // ------------------------------------------------------------------------
+    // -------------------------------------------------------------------------
     // Helper Functions
-    // ------------------------------------------------------------------------
+    // -------------------------------------------------------------------------
 
     /**
-     * Checks if a user is authenticated.
+     * Checks if the user is authenticated.
      */
     function isSignedIn() {
       return request.auth != null;
@@ -48,7 +43,7 @@ service cloud.firestore {
 
     /**
      * Checks if the currently authenticated user's UID matches the provided userId.
-     * This is the core of the path-based ownership model.
+     * This is the primary function for enforcing document ownership.
      */
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
@@ -63,46 +58,54 @@ service cloud.firestore {
     }
 
     /**
-     * On create, validates that the document's internal 'id' field matches the
-     * document ID from the path ('taskId'). This enforces data consistency.
+     * Validates required relational fields on task creation.
+     * In prototyping mode, we only validate fields critical for authorization
+     * and path integrity, not the entire data schema.
      */
-    function hasValidTaskIdOnCreate(taskId) {
+    function hasValidTaskDataOnCreate(taskId) {
+      // Enforces that the document's internal ID matches its path ID.
       return request.resource.data.id == taskId;
     }
 
     /**
-     * On update, ensures the document's internal 'id' field cannot be changed.
-     * This preserves the critical link between the document and its path.
+     * Validates immutability of critical fields on task update.
+     * The task's internal ID must never change.
      */
-    function hasImmutableId() {
+    function hasValidTaskDataOnUpdate() {
       return request.resource.data.id == resource.data.id;
     }
 
-
-    // ------------------------------------------------------------------------
+    // -------------------------------------------------------------------------
     // Collection Rules
-    // ------------------------------------------------------------------------
+    // -------------------------------------------------------------------------
 
     /**
-     * @description
-     *   Secures user-specific tasks, ensuring users can only create, read,
-     *   update, and delete their own tasks.
-     * @path
-     *   /users/{userId}/tasks/{taskId}
-     * @allow
-     *   A signed-in user with UID 'user_abc' can (create) a new task at
-     *   `/users/user_abc/tasks/task_123`.
-     * @deny
-     *   A signed-in user with UID 'user_xyz' is denied to (get) a task at
-     *   `/users/user_abc/tasks/task_123` because the path `userId` does not match their own.
-     * @principle
-     *   Restricts access to a user's own data tree using path-based ownership.
+     * @description Manages user profile documents.
+     * @path /users/{userId}
+     * @allow (create) An authenticated user creating their own user document.
+     * @deny (list) Any user attempting to list all users in the application.
+     * @principle Restricts access to a user's own data tree and prevents user enumeration.
+     */
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId);
+      allow update: if isOwner(userId) && resource != null;
+      allow delete: if false;
+    }
+
+    /**
+     * @description Defines rules for a user's private tasks.
+     * @path /users/{userId}/tasks/{taskId}
+     * @allow (create) An authenticated user creating a task in their own subcollection.
+     * @deny (get) A user trying to read a task belonging to another user.
+     * @principle Enforces document ownership for all operations and validates relational integrity between the document's data and its path.
      */
     match /users/{userId}/tasks/{taskId} {
       allow get: if isOwner(userId);
       allow list: if isOwner(userId);
-      allow create: if isOwner(userId) && hasValidTaskIdOnCreate(taskId);
-      allow update: if isExistingOwner(userId) && hasImmutableId();
+      allow create: if isOwner(userId) && hasValidTaskDataOnCreate(taskId);
+      allow update: if isExistingOwner(userId) && hasValidTaskDataOnUpdate();
       allow delete: if isExistingOwner(userId);
     }
   }
