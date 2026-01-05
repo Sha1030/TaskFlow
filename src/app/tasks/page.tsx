@@ -18,6 +18,8 @@ import {
 import { Button } from '@/components/ui/button';
 import { PlusCircle } from 'lucide-react';
 
+const priorityOrder = { high: 1, medium: 2, low: 3 };
+
 export default function TasksPage() {
   const { user, isUserLoading } = useUser();
   const firestore = useFirestore();
@@ -43,14 +45,17 @@ export default function TasksPage() {
     const tasksCollectionRef = collection(firestore, 'users', user.uid, 'tasks');
     const newDocRef = doc(tasksCollectionRef);
     
-    const newTask: Task = {
+    const newTask: Omit<Task, 'id'> & { id?: string } = {
       ...data,
-      id: newDocRef.id,
       completed: false,
       createdAt: serverTimestamp(),
     };
     
-    setDocumentNonBlocking(newDocRef, newTask, {});
+    if(data.dueDate) {
+        newTask.dueDate = Timestamp.fromDate(data.dueDate);
+    }
+    
+    setDocumentNonBlocking(newDocRef, { ...newTask, id: newDocRef.id }, {});
     setIsDialogOpen(false); // Close dialog on submit
   };
 
@@ -72,19 +77,31 @@ export default function TasksPage() {
   const { activeTasks, completedTasks } = useMemo(() => {
     if (!tasks) return { activeTasks: [], completedTasks: [] };
     
-    const active = tasks
-      .filter(task => !task.completed)
-      .sort((a, b) => {
-        const aDate = a.createdAt ? (a.createdAt instanceof Date ? a.createdAt : (a.createdAt as any).toDate()) : new Date();
-        const bDate = b.createdAt ? (b.createdAt instanceof Date ? b.createdAt : (b.createdAt as any).toDate()) : new Date();
-        return bDate.getTime() - aDate.getTime();
-      });
+    const sortedTasks = [...tasks].sort((a, b) => {
+      // Sort by due date first (nulls last)
+      const aDueDate = a.dueDate ? (a.dueDate as any).toDate().getTime() : Infinity;
+      const bDueDate = b.dueDate ? (b.dueDate as any).toDate().getTime() : Infinity;
+      if (aDueDate !== bDueDate) {
+        return aDueDate - bDueDate;
+      }
+      // Then by priority
+      const aPriority = priorityOrder[a.priority] || 3;
+      const bPriority = priorityOrder[b.priority] || 3;
+      if (aPriority !== bPriority) {
+        return aPriority - bPriority;
+      }
+      // Finally by creation date
+      const aCreated = a.createdAt ? (a.createdAt as any).toDate().getTime() : 0;
+      const bCreated = b.createdAt ? (b.createdAt as any).toDate().getTime() : 0;
+      return bCreated - aCreated;
+    });
 
-    const completed = tasks
+    const active = sortedTasks.filter(task => !task.completed);
+    const completed = sortedTasks
         .filter(task => task.completed)
         .sort((a, b) => {
-            const aDate = a.createdAt ? (a.createdAt instanceof Date ? a.createdAt : (a.createdAt as any).toDate()) : new Date();
-            const bDate = b.createdAt ? (b.createdAt instanceof Date ? b.createdAt : (b.createdAt as any).toDate()) : new Date();
+            const aDate = a.createdAt ? (a.createdAt as any).toDate() : new Date();
+            const bDate = b.createdAt ? (b.createdAt as any).toDate() : new Date();
             return (bDate?.getTime() || 0) - (aDate?.getTime() || 0);
         });
 

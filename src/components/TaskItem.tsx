@@ -13,9 +13,13 @@ import {
 import {
   MoreVertical,
   Trash2,
+  Calendar as CalendarIcon,
+  Flag,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
+import { Badge } from '@/components/ui/badge';
+import { format, isToday, isTomorrow } from 'date-fns';
 
 type TaskItemProps = {
   task: Task;
@@ -24,7 +28,22 @@ type TaskItemProps = {
 };
 
 
+const priorityStyles = {
+    high: 'bg-red-100 text-red-800 border-red-200 dark:bg-red-900/50 dark:text-red-300 dark:border-red-700/80',
+    medium: 'bg-yellow-100 text-yellow-800 border-yellow-200 dark:bg-yellow-900/50 dark:text-yellow-300 dark:border-yellow-700/80',
+    low: 'bg-green-100 text-green-800 border-green-200 dark:bg-green-900/50 dark:text-green-300 dark:border-green-700/80'
+}
+
+function formatDate(date: Date) {
+    if(isToday(date)) return "Today";
+    if(isTomorrow(date)) return "Tomorrow";
+    return format(date, "MMM d");
+}
+
+
 export function TaskItem({ task, onToggleCompletion, onDelete }: TaskItemProps) {
+  const dueDate = task.dueDate ? (task.dueDate as any).toDate() : null;
+
   return (
     <>
     <div className={cn(
@@ -48,6 +67,20 @@ export function TaskItem({ task, onToggleCompletion, onDelete }: TaskItemProps) 
         >
           {task.description}
         </label>
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            {dueDate && (
+                <div className="flex items-center gap-1">
+                    <CalendarIcon className="h-4 w-4" />
+                    <span>{formatDate(dueDate)}</span>
+                </div>
+            )}
+            {dueDate && task.priority && <Separator orientation="vertical" className="h-4" />}
+            {task.priority && (
+                <Badge variant="outline" className={cn("capitalize", priorityStyles[task.priority])}>
+                    {task.priority}
+                </Badge>
+            )}
+        </div>
       </div>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>

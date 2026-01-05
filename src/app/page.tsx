@@ -11,6 +11,9 @@ import { TaskItem } from '@/components/TaskItem';
 import { updateDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase';
 import { doc } from 'firebase/firestore';
 
+
+const priorityOrder = { high: 1, medium: 2, low: 3 };
+
 export default function DashboardPage() {
   const { user, isUserLoading } = useUser();
   const firestore = useFirestore();
@@ -40,7 +43,26 @@ export default function DashboardPage() {
       return { stats: defaultStats, pendingTasks: [] };
     }
 
-    const pending = tasks.filter(t => !t.completed);
+    const sortedTasks = [...tasks].sort((a, b) => {
+      // Sort by due date first (nulls last)
+      const aDueDate = a.dueDate ? (a.dueDate as any).toDate().getTime() : Infinity;
+      const bDueDate = b.dueDate ? (b.dueDate as any).toDate().getTime() : Infinity;
+      if (aDueDate !== bDueDate) {
+        return aDueDate - bDueDate;
+      }
+      // Then by priority
+      const aPriority = priorityOrder[a.priority] || 3;
+      const bPriority = priorityOrder[b.priority] || 3;
+      if (aPriority !== bPriority) {
+        return aPriority - bPriority;
+      }
+      // Finally by creation date
+      const aCreated = a.createdAt ? (a.createdAt as any).toDate().getTime() : 0;
+      const bCreated = b.createdAt ? (b.createdAt as any).toDate().getTime() : 0;
+      return bCreated - aCreated;
+    });
+
+    const pending = sortedTasks.filter(t => !t.completed);
 
     return {
       stats: {
@@ -48,11 +70,7 @@ export default function DashboardPage() {
         completed: tasks.filter(t => t.completed).length,
         pending: pending.length,
       },
-      pendingTasks: pending.sort((a,b) => {
-        const aDate = a.createdAt ? (a.createdAt instanceof Date ? a.createdAt : (a.createdAt as any).toDate()) : new Date();
-        const bDate = b.createdAt ? (b.createdAt instanceof Date ? b.createdAt : (b.createdAt as any).toDate()) : new Date();
-        return bDate.getTime() - aDate.getTime();
-      })
+      pendingTasks: pending,
     };
   }, [tasks]);
 
