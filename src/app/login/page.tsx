@@ -15,13 +15,15 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuth, useUser } from '@/firebase';
-import { signInWithEmailAndPassword } from 'firebase/auth';
+import { signInWithEmailAndPassword, setPersistence, browserLocalPersistence, browserSessionPersistence } from 'firebase/auth';
 import { useToast } from '@/hooks/use-toast';
 import { ListTodo } from 'lucide-react';
+import { Checkbox } from '@/components/ui/checkbox';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [stayLoggedIn, setStayLoggedIn] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
 
   const auth = useAuth();
@@ -39,6 +41,8 @@ export default function LoginPage() {
     e.preventDefault();
     setIsLoading(true);
     try {
+      const persistence = stayLoggedIn ? browserLocalPersistence : browserSessionPersistence;
+      await setPersistence(auth, persistence);
       await signInWithEmailAndPassword(auth, email, password);
       router.push('/dashboard');
     } catch (error: any) {
@@ -93,6 +97,20 @@ export default function LoginPage() {
                 onChange={(e) => setPassword(e.target.value)}
                 disabled={isLoading}
               />
+            </div>
+            <div className="flex items-center space-x-2">
+              <Checkbox 
+                id="stay-logged-in" 
+                checked={stayLoggedIn}
+                onCheckedChange={(checked) => setStayLoggedIn(checked as boolean)}
+                disabled={isLoading}
+              />
+              <label
+                htmlFor="stay-logged-in"
+                className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+              >
+                Stay logged in
+              </label>
             </div>
           </CardContent>
           <CardFooter className="flex flex-col gap-4">
