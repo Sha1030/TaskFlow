@@ -5,20 +5,15 @@ import { useRouter } from 'next/navigation';
 import { useCollection, useFirestore, useMemoFirebase, useUser, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
 import type { Task } from '@/lib/types';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { TaskItem } from '@/components/TaskItem';
 import { deleteDocumentNonBlocking } from '@/firebase';
 import { isToday } from 'date-fns';
-import { Home, Briefcase, GraduationCap, Repeat } from 'lucide-react';
+import { List, ListChecks, Calendar, CheckSquare } from 'lucide-react';
+import { Textarea } from '@/components/ui/textarea';
+import { Button } from '@/components/ui/button';
 
 const priorityOrder = { high: 1, medium: 2, low: 3 };
-
-const categoryIcons = {
-  personal: { icon: Home, color: 'text-pink-500' },
-  study: { icon: GraduationCap, color: 'text-teal-500' },
-  work: { icon: Briefcase, color: 'text-orange-500' },
-  habits: { icon: Repeat, color: 'text-indigo-500' },
-};
 
 export default function DashboardPage() {
   const { user, isUserLoading } = useUser();
@@ -38,14 +33,15 @@ export default function DashboardPage() {
 
   const { data: tasks, isLoading: areTasksLoading } = useCollection<Task>(tasksCollection);
 
-  const { pendingTasks } = useMemo(() => {
+  const { pendingTasks, completedTasks, todaysTasks } = useMemo(() => {
     if (!tasks) {
-      return { pendingTasks: [] };
+      return { pendingTasks: [], completedTasks: [], todaysTasks: [] };
     }
 
     const allPendingTasks = tasks.filter(t => !t.completed);
+    const allCompletedTasks = tasks.filter(t => t.completed);
 
-    const todaysTasks = allPendingTasks.filter(task => {
+    const todays = allPendingTasks.filter(task => {
         if (!task.dueDate) return false;
         // The dueDate can be a string or a Firestore Timestamp.
         const date = typeof task.dueDate === 'string' ? new Date(task.dueDate) : (task.dueDate as any).toDate();
@@ -64,7 +60,9 @@ export default function DashboardPage() {
     });
 
     return {
-      pendingTasks: todaysTasks,
+      pendingTasks: allPendingTasks,
+      completedTasks: allCompletedTasks,
+      todaysTasks: todays
     };
   }, [tasks]);
 
@@ -97,6 +95,13 @@ export default function DashboardPage() {
     );
   }
 
+  const stats = [
+      { name: 'Total Tasks', value: tasks?.length || 0, icon: List },
+      { name: 'Completed', value: completedTasks.length, icon: ListChecks },
+      { name: 'Pending', value: pendingTasks.length, icon: Calendar },
+      { name: 'Today\'s Tasks', value: todaysTasks.length, icon: CheckSquare },
+  ];
+
   return (
     <main className="flex-grow container mx-auto p-4 md:p-8">
       <div className="space-y-8">
@@ -105,22 +110,30 @@ export default function DashboardPage() {
           <p className="text-muted-foreground">A quick overview of your tasks for today.</p>
         </header>
 
-         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {Object.entries(categoryIcons).map(([key, { icon: Icon, color }]) => (
-            <Card key={key} className="shadow-lg hover:shadow-xl transition-shadow duration-300 bg-white/80 dark:bg-card/80 backdrop-blur-sm">
-                <CardContent className="p-4 flex flex-col items-start gap-2">
-                    <Icon className={`h-6 w-6 ${color}`} />
-                    <p className="font-semibold capitalize text-foreground">{key}</p>
-                </CardContent>
-            </Card>
-          ))}
+         <div className="w-full overflow-x-auto pb-4">
+            <div className="flex flex-nowrap gap-4 md:grid md:grid-cols-4">
+                {stats.map((stat) => (
+                    <Card key={stat.name} className="min-w-[180px] flex-shrink-0 md:min-w-0">
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                            <CardTitle className="text-sm font-medium">{stat.name}</CardTitle>
+                            <stat.icon className="h-4 w-4 text-muted-foreground" />
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-2xl font-bold">{stat.value}</div>
+                        </CardContent>
+                    </Card>
+                ))}
+            </div>
         </div>
 
         <Card>
+          <CardHeader>
+            <CardTitle>Today's Tasks</CardTitle>
+          </CardHeader>
           <CardContent className="p-4">
-            {pendingTasks.length > 0 ? (
+            {todaysTasks.length > 0 ? (
               <div className="space-y-2">
-                {pendingTasks.map((task) => (
+                {todaysTasks.map((task) => (
                   <TaskItem
                     key={task.id}
                     task={task}

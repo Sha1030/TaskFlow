@@ -19,21 +19,15 @@
           "description": "Indicates whether the task has been completed."
         },
         "createdAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "The timestamp when the task was created."
-        },
-        "category": {
-            "type": "string",
-            "description": "The category of the task.",
-            "enum": ["work", "personal", "study", "habits"]
+          "type": "string",
+          "format": "date-time",
+          "description": "The timestamp when the task was created."
         }
       },
       "required": [
         "id",
         "description",
-        "isCompleted",
-        "category"
+        "isCompleted"
       ]
     }
   },

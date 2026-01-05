@@ -35,7 +35,6 @@ export function TaskForm({ onAddTask }: TaskFormProps) {
     defaultValues: {
       description: '',
       priority: 'medium',
-      category: 'work',
       dueDate: '',
     },
   });
@@ -68,21 +67,20 @@ export function TaskForm({ onAddTask }: TaskFormProps) {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <FormField
                     control={form.control}
-                    name="category"
+                    name="priority"
                     render={({ field }) => (
                     <FormItem>
-                        <FormLabel>Category</FormLabel>
+                        <FormLabel>Priority</FormLabel>
                         <Select onValueChange={field.onChange} defaultValue={field.value}>
                         <FormControl>
                             <SelectTrigger>
-                            <SelectValue placeholder="Select a category" />
+                            <SelectValue placeholder="Set priority" />
                             </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                            <SelectItem value="work">Work</SelectItem>
-                            <SelectItem value="personal">Personal</SelectItem>
-                            <SelectItem value="study">Study</SelectItem>
-                            <SelectItem value="habits">Habits</SelectItem>
+                            <SelectItem value="low">Low</SelectItem>
+                            <SelectItem value="medium">Medium</SelectItem>
+                            <SelectItem value="high">High</SelectItem>
                         </SelectContent>
                         </Select>
                     </FormItem>
@@ -106,27 +104,6 @@ export function TaskForm({ onAddTask }: TaskFormProps) {
                     )}
                 />
             </div>
-             <FormField
-                control={form.control}
-                name="priority"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Priority</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Set priority" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="low">Low</SelectItem>
-                        <SelectItem value="medium">Medium</SelectItem>
-                        <SelectItem value="high">High</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </FormItem>
-                )}
-              />
             <Button type="submit" className="w-full">
               <PlusCircle className="mr-2 h-4 w-4" /> Add Task
             </Button>
