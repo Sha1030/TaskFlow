@@ -5,7 +5,8 @@ import { z } from 'zod';
 export const taskSchema = z.object({
   description: z.string().min(1, { message: "Description cannot be empty." }).max(100, { message: "Description is too long." }),
   priority: z.enum(['low', 'medium', 'high']),
-  dueDate: z.date().optional(),
+  // Use z.coerce.date() to automatically convert the string from the input to a Date object.
+  dueDate: z.coerce.date().optional(),
 });
 
 export type TaskFormData = z.infer<typeof taskSchema>;
