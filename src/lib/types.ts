@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 export const taskSchema = z.object({
   description: z.string().min(1, { message: "Description cannot be empty." }).max(100, { message: "Description is too long." }),
-  dueDate: z.coerce.date().optional(),
+  dueDate: z.date().optional(),
   priority: z.enum(['low', 'medium', 'high']).default('medium'),
 });
 
