@@ -61,7 +61,7 @@ export default function TasksPage() {
   
   useEffect(() => {
     const checkDuesTasks = () => {
-        if (typeof window === 'undefined' || !('Notification' in window)) return;
+        if (typeof window === 'undefined' || !('Notification'in window)) return;
         if (!tasks || Notification.permission !== 'granted') return;
 
         const now = new Date();
