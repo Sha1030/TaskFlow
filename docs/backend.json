@@ -25,11 +25,7 @@
         },
         "completed": {
           "type": "boolean",
-          "description": "Indicates whether the task has been completed."
-        },
-        "userId": {
-          "type": "string",
-          "description": "Reference to User. (Relationship: User 1:N Task)"
+          "description": "Indicates whether the task is completed or not."
         }
       },
       "required": [
@@ -37,66 +33,18 @@
         "description",
         "dueDate",
         "priority",
-        "completed",
-        "userId"
-      ]
-    },
-    "User": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "User",
-      "type": "object",
-      "description": "Represents a user of the TaskFlow application.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the User entity."
-        },
-        "email": {
-          "type": "string",
-          "description": "The user's email address.",
-          "format": "email"
-        },
-        "name": {
-          "type": "string",
-          "description": "The user's display name."
-        },
-        "phoneNumber": {
-          "type": "string",
-          "description": "The user's phone number."
-        }
-      },
-      "required": [
-        "id",
-        "email",
-        "name"
+        "completed"
       ]
     }
   },
   "auth": {
     "providers": [
       "password",
-      "anonymous",
-      "phone"
+      "anonymous"
     ]
   },
   "firestore": {
     "structure": [
-      {
-        "path": "/users/{userId}",
-        "definition": {
-          "entityName": "User",
-          "schema": {
-            "$ref": "#/backend/entities/User"
-          },
-          "description": "Stores user profiles.  The `userId` is the Firebase Authentication UID.",
-          "params": [
-            {
-              "name": "userId",
-              "description": "The Firebase Authentication UID of the user."
-            }
-          ]
-        }
-      },
       {
         "path": "/users/{userId}/tasks/{taskId}",
         "definition": {
@@ -104,11 +52,11 @@
           "schema": {
             "$ref": "#/backend/entities/Task"
           },
-          "description": "Stores tasks associated with a specific user. The `userId` is denormalized on each Task. The path inherently defines ownership.",
+          "description": "Stores tasks owned by a specific user. Access is restricted to the user identified by {userId}.",
           "params": [
             {
               "name": "userId",
-              "description": "The Firebase Authentication UID of the user who owns the task."
+              "description": "The unique identifier of the user."
             },
             {
               "name": "taskId",
@@ -118,6 +66,6 @@
         }
       }
     ],
-    "reasoning": "The Firestore structure is designed to ensure authorization independence and optimize security rules by adhering to the DBAC (Database-Based Access Control) principle. The primary data segregation is achieved by storing tasks directly under the user's document, enabling path-based ownership and simplifying access control. This eliminates the need for complex `get()` calls in security rules, enhancing both security and performance. Each Task is stored as a subcollection of `/users/{userId}`, which implicitly grants the user ownership. This structure supports secure list operations because tasks are isolated by user. The structure is based on path-based ownership `/users/{userId}/tasks/{taskId}`. The `userId` property on the `Task` entity itself serves as a redundant, denormalized value to support potential future queries, but the primary authorization mechanism remains path-based."
+    "reasoning": "The Firestore structure is designed to support the TaskFlow application's requirements while adhering to the principles of Authorization Independence, Clarity of Intent, and DBAC (Database-Based Access Control). It prioritizes path-based ownership for user tasks, enabling secure and efficient security rules. Segregation is used to isolate user-specific task data. Authorization independence is achieved because tasks can only be created, read, updated and deleted by the task's owner, which is implicit from the path."
   }
 }
