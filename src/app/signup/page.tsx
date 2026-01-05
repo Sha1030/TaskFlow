@@ -53,7 +53,7 @@ export default function SignUpPage() {
         name: user.email?.split('@')[0], // Default name from email
       });
       
-      router.push('/');
+      router.push('/dashboard');
 
     } catch (error: any) {
       toast({
@@ -70,10 +70,10 @@ export default function SignUpPage() {
     <div className="flex items-center justify-center min-h-screen bg-background">
       <Card className="w-full max-w-md mx-4">
         <CardHeader className="text-center">
-          <div className="flex justify-center items-center gap-2 mb-4">
+          <Link href="/" className="flex justify-center items-center gap-2 mb-4">
             <ListTodo className="h-7 w-7 text-primary" />
             <CardTitle className="text-3xl font-bold">TaskFlow</CardTitle>
-          </div>
+          </Link>
           <CardDescription>
             Create an account to start organizing
           </CardDescription>

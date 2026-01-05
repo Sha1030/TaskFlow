@@ -34,7 +34,7 @@ export function SidebarLayout({ children }: { children: React.ReactNode }) {
   };
 
   const menuItems = [
-    { path: '/', label: 'Dashboard', icon: LayoutDashboard },
+    { path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { path: '/tasks', label: 'Tasks', icon: ListTodo },
     { path: '/about', label: 'About Us', icon: Info },
     { path: '/feedback', label: 'Feedback', icon: MessageSquare },
@@ -48,8 +48,21 @@ export function SidebarLayout({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (!user) {
+  // For non-authenticated routes like landing, login, signup, don't show the sidebar.
+  const nonSidebarRoutes = ['/', '/login', '/signup'];
+  if (!user && nonSidebarRoutes.includes(pathname)) {
     return <>{children}</>;
+  }
+
+  // If user is not logged in and trying to access a protected route,
+  // this will be handled by the page logic itself (redirecting to /login).
+  // We only render the sidebar layout if a user is present.
+  if (!user) {
+    return (
+      <div className="flex-grow flex items-center justify-center h-screen">
+        <div className="loader ease-linear rounded-full border-4 border-t-4 border-gray-200 h-12 w-12"></div>
+      </div>
+    );
   }
 
   return (

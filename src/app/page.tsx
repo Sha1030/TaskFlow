@@ -1,149 +1,133 @@
 'use client';
 
-import { useEffect, useMemo } from 'react';
-import { useRouter } from 'next/navigation';
-import { useCollection, useFirestore, useMemoFirebase, useUser, updateDocumentNonBlocking } from '@/firebase';
-import { collection, doc } from 'firebase/firestore';
-import type { Task } from '@/lib/types';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { TaskItem } from '@/components/TaskItem';
-import { deleteDocumentNonBlocking } from '@/firebase';
-import { isToday } from 'date-fns';
-import { List, ListChecks, Calendar, CheckSquare } from 'lucide-react';
-import { Textarea } from '@/components/ui/textarea';
-import { Button } from '@/components/ui/button';
+import { Button } from "@/components/ui/button";
+import { ListTodo, CheckCircle, Users, Zap, BarChart } from "lucide-react";
+import Link from "next/link";
+import { Footer } from "@/components/Footer";
+import { useUser } from "@/firebase";
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
 
-const priorityOrder = { high: 1, medium: 2, low: 3 };
-
-export default function DashboardPage() {
-  const { user, isUserLoading } = useUser();
-  const firestore = useFirestore();
-  const router = useRouter();
-
-  useEffect(() => {
-    if (!isUserLoading && !user) {
-      router.push('/login');
-    }
-  }, [user, isUserLoading, router]);
-
-  const tasksCollection = useMemoFirebase(() => {
-    if (!user) return null;
-    return collection(firestore, 'users', user.uid, 'tasks');
-  }, [firestore, user]);
-
-  const { data: tasks, isLoading: areTasksLoading } = useCollection<Task>(tasksCollection);
-
-  const { pendingTasks, completedTasks, todaysTasks } = useMemo(() => {
-    if (!tasks) {
-      return { pendingTasks: [], completedTasks: [], todaysTasks: [] };
-    }
-
-    const allPendingTasks = tasks.filter(t => !t.completed);
-    const allCompletedTasks = tasks.filter(t => t.completed);
-
-    const todays = allPendingTasks.filter(task => {
-        if (!task.dueDate) return false;
-        // The dueDate can be a string or a Firestore Timestamp.
-        const date = typeof task.dueDate === 'string' ? new Date(task.dueDate) : (task.dueDate as any).toDate();
-        return isToday(date);
-    }).sort((a, b) => {
-        // Sort by priority first
-        const aPriority = priorityOrder[a.priority] || 3;
-        const bPriority = priorityOrder[b.priority] || 3;
-        if (aPriority !== bPriority) {
-          return aPriority - bPriority;
-        }
-        // Then by creation date
-        const aCreated = a.createdAt ? (a.createdAt as any).toDate().getTime() : 0;
-        const bCreated = b.createdAt ? (b.createdAt as any).toDate().getTime() : 0;
-        return bCreated - aCreated;
-    });
-
-    return {
-      pendingTasks: allPendingTasks,
-      completedTasks: allCompletedTasks,
-      todaysTasks: todays
-    };
-  }, [tasks]);
-
-  const toggleTaskCompletion = (taskId: string) => {
-    if (!user) return;
-    const taskRef = doc(firestore, 'users', user.uid, 'tasks', taskId);
-    const task = tasks?.find(t => t.id === taskId);
-    if(task) {
-        updateDocumentNonBlocking(taskRef, { completed: !task.completed });
-    }
-  };
-
-  const deleteTask = (taskId: string) => {
-    if (!user) return;
-    const taskRef = doc(firestore, 'users', user.uid, 'tasks', taskId);
-    deleteDocumentNonBlocking(taskRef);
-  };
-  
-  const updateTaskPriority = (taskId: string, priority: 'low' | 'medium' | 'high') => {
-    if (!user) return;
-    const taskRef = doc(firestore, 'users', user.uid, 'tasks', taskId);
-    updateDocumentNonBlocking(taskRef, { priority });
-  };
-  
-  if (isUserLoading || areTasksLoading || !user) {
-    return (
-      <div className="flex-grow flex items-center justify-center">
-        <div className="loader ease-linear rounded-full border-4 border-t-4 border-gray-200 h-12 w-12"></div>
+function PublicHeader() {
+  return (
+    <header className="bg-background/80 backdrop-blur-sm border-b sticky top-0 z-20">
+      <div className="container mx-auto flex items-center justify-between h-14 px-4 md:px-6">
+        <div className="flex items-center gap-3">
+          <ListTodo className="h-6 w-6 text-primary" />
+          <h1 className="text-xl font-bold tracking-tight text-foreground">TaskFlow</h1>
+        </div>
+        <div className="flex items-center gap-2">
+            <Button variant="ghost" asChild>
+                <Link href="/login">Sign In</Link>
+            </Button>
+            <Button asChild>
+                <Link href="/signup">Sign Up Free</Link>
+            </Button>
+        </div>
       </div>
-    );
-  }
+    </header>
+  );
+}
 
-  const stats = [
-      { name: 'Total Tasks', value: tasks?.length || 0, icon: List },
-      { name: 'Completed', value: completedTasks.length, icon: ListChecks },
-      { name: 'Pending', value: pendingTasks.length, icon: Calendar },
-      { name: 'Today\'s Tasks', value: todaysTasks.length, icon: CheckSquare },
+export default function LandingPage() {
+    const { user, isUserLoading } = useUser();
+    const router = useRouter();
+
+    useEffect(() => {
+        if (!isUserLoading && user) {
+            router.push('/dashboard');
+        }
+    }, [user, isUserLoading, router]);
+
+    if (isUserLoading || user) {
+        return (
+            <div className="flex-grow flex items-center justify-center h-screen">
+                <div className="loader ease-linear rounded-full border-4 border-t-4 border-gray-200 h-12 w-12"></div>
+            </div>
+        );
+    }
+  
+  const features = [
+    {
+      icon: CheckCircle,
+      title: "Simple Task Management",
+      description: "Easily create, organize, and complete tasks with an intuitive interface.",
+    },
+    {
+      icon: BarChart,
+      title: "Priority Levels",
+      description: "Set high, medium, or low priorities to focus on what matters most.",
+    },
+    {
+      icon: Zap,
+      title: "Real-time Sync",
+      description: "Your tasks are instantly synced across all devices using Firestore.",
+    },
+    {
+      icon: Users,
+      title: "Built for You",
+      description: "A clean, responsive design that works perfectly on desktop and mobile.",
+    },
   ];
 
   return (
-    <main className="flex-grow container mx-auto p-4 md:p-8">
-      <div className="space-y-8">
-         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            {stats.map((stat) => (
-                <Card key={stat.name}>
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-sm font-medium">{stat.name}</CardTitle>
-                        <stat.icon className="h-4 w-4 text-muted-foreground" />
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-bold">{stat.value}</div>
-                    </CardContent>
-                </Card>
-            ))}
-        </div>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Today's Tasks</CardTitle>
-          </CardHeader>
-          <CardContent className="p-4 pt-0">
-            {todaysTasks.length > 0 ? (
-              <div className="space-y-2">
-                {todaysTasks.map((task) => (
-                  <TaskItem
-                    key={task.id}
-                    task={task}
-                    onToggleCompletion={toggleTaskCompletion}
-                    onDelete={deleteTask}
-                    onUpdatePriority={updateTaskPriority}
-                  />
-                ))}
-              </div>
-            ) : (
-              <p className="text-muted-foreground text-center py-8">
-                No tasks due today. Enjoy your day! 🚀
+    <div className="flex flex-col min-h-screen bg-background">
+      <PublicHeader />
+      <main className="flex-grow">
+        {/* Hero Section */}
+        <section className="py-20 md:py-32">
+          <div className="container mx-auto px-4 md:px-6 text-center">
+            <div className="max-w-3xl mx-auto">
+              <h1 className="text-4xl md:text-6xl font-bold tracking-tighter mb-4">
+                Organize Your Life, Effortlessly
+              </h1>
+              <p className="text-lg md:text-xl text-muted-foreground mb-8">
+                TaskFlow is the modern to-do list app that helps you stay on track, prioritize your work, and achieve your goals with clarity.
               </p>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-    </main>
+              <Button size="lg" asChild>
+                <Link href="/signup">Get Started for Free</Link>
+              </Button>
+            </div>
+          </div>
+        </section>
+
+        {/* Features Section */}
+        <section className="py-20 md:py-24 bg-muted/50">
+          <div className="container mx-auto px-4 md:px-6">
+            <div className="text-center mb-12">
+              <h2 className="text-3xl md:text-4xl font-bold">Why You'll Love TaskFlow</h2>
+              <p className="text-muted-foreground mt-2">Everything you need to be more productive.</p>
+            </div>
+            <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-8">
+              {features.map((feature, index) => (
+                <div key={index} className="bg-card p-6 rounded-lg shadow-sm text-center">
+                  <div className="inline-block bg-primary/10 text-primary p-3 rounded-full mb-4">
+                    <feature.icon className="h-8 w-8" />
+                  </div>
+                  <h3 className="text-xl font-semibold mb-2">{feature.title}</h3>
+                  <p className="text-muted-foreground">{feature.description}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* CTA Section */}
+        <section className="py-20 md:py-28">
+          <div className="container mx-auto px-4 md:px-6 text-center">
+            <div className="max-w-2xl mx-auto">
+              <h2 className="text-3xl md:text-4xl font-bold">Ready to Get Started?</h2>
+              <p className="text-muted-foreground mt-3 mb-6">
+                Take control of your tasks and boost your productivity today. It's free to sign up.
+              </p>
+              <Button size="lg" asChild>
+                <Link href="/signup">Create Your Account</Link>
+              </Button>
+            </div>
+          </div>
+        </section>
+      </main>
+      <Footer />
+    </div>
   );
 }

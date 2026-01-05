@@ -33,7 +33,7 @@ export default function LoginPage() {
     setIsLoading(true);
     try {
       await signInWithEmailAndPassword(auth, email, password);
-      router.push('/');
+      router.push('/dashboard');
     } catch (error: any) {
       toast({
         variant: 'destructive',
@@ -48,10 +48,10 @@ export default function LoginPage() {
     <div className="flex items-center justify-center min-h-screen bg-background">
       <Card className="w-full max-w-md mx-4">
         <CardHeader className="text-center">
-          <div className="flex justify-center items-center gap-2 mb-4">
+          <Link href="/" className="flex justify-center items-center gap-2 mb-4">
             <ListTodo className="h-7 w-7 text-primary" />
             <CardTitle className="text-3xl font-bold">TaskFlow</CardTitle>
-          </div>
+          </Link>
           <CardDescription>Sign in to your account to continue</CardDescription>
         </CardHeader>
         <form onSubmit={handleEmailSignIn}>
