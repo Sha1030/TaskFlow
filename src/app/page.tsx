@@ -25,12 +25,8 @@ export default function Home() {
     if (typeof window !== 'undefined' && 'Notification' in window) {
       // Set initial permission state.
       setNotificationPermission(Notification.permission);
-
-      // If permission is default, we might want to prompt the user later.
-      // If it is granted, we can proceed with setting up notification checks.
     }
   }, []);
-
 
   const requestNotificationPermission = useCallback(() => {
     if (typeof window !== 'undefined' && 'Notification' in window) {
@@ -57,7 +53,8 @@ export default function Home() {
   
   useEffect(() => {
     const checkDuesTasks = () => {
-        if (!tasks || notificationPermission !== 'granted') return;
+        if (typeof window === 'undefined' || !('Notification' in window)) return;
+        if (!tasks || Notification.permission !== 'granted') return;
 
         const now = new Date();
         tasks.forEach(task => {
@@ -83,7 +80,7 @@ export default function Home() {
 
     return () => clearInterval(intervalId);
 
-  }, [tasks, notificationPermission, notifiedTaskIds]);
+  }, [tasks, notifiedTaskIds]);
 
 
   const addTask = (data: TaskFormData) => {
