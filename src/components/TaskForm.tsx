@@ -2,22 +2,22 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
-import { format } from "date-fns"
-import { CalendarIcon, PlusCircle } from 'lucide-react';
-import { cn } from "@/lib/utils"
-
 import type { TaskFormData } from '@/lib/types';
 import { taskSchema } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import {
   Form,
   FormControl,
-  FormLabel,
   FormField,
   FormItem,
   FormMessage,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
 import {
   Select,
   SelectContent,
@@ -25,8 +25,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
+import { CalendarIcon, PlusCircle } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { format } from 'date-fns';
 
 type TaskFormProps = {
   onAddTask: (data: TaskFormData) => void;
@@ -55,7 +57,6 @@ export function TaskForm({ onAddTask }: TaskFormProps) {
           name="description"
           render={({ field }) => (
             <FormItem>
-              <FormLabel className="sr-only">Task Description</FormLabel>
               <FormControl>
                 <Input placeholder="What do you need to do?" {...field} />
               </FormControl>
@@ -69,7 +70,6 @@ export function TaskForm({ onAddTask }: TaskFormProps) {
             name="priority"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Priority</FormLabel>
                 <Select onValueChange={field.onChange} defaultValue={field.value}>
                   <FormControl>
                     <SelectTrigger>
@@ -90,23 +90,22 @@ export function TaskForm({ onAddTask }: TaskFormProps) {
             name="dueDate"
             render={({ field }) => (
               <FormItem className="flex flex-col">
-                <FormLabel>Due Date</FormLabel>
                 <Popover>
                   <PopoverTrigger asChild>
                     <FormControl>
                       <Button
-                        variant={"outline"}
+                        variant={'outline'}
                         className={cn(
-                          "w-full pl-3 text-left font-normal",
-                          !field.value && "text-muted-foreground"
+                          'w-full justify-start text-left font-normal',
+                          !field.value && 'text-muted-foreground'
                         )}
                       >
+                        <CalendarIcon className="mr-2 h-4 w-4" />
                         {field.value ? (
-                          format(field.value, "PPP")
+                          format(field.value, 'PPP')
                         ) : (
                           <span>Pick a date</span>
                         )}
-                        <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
                       </Button>
                     </FormControl>
                   </PopoverTrigger>
@@ -115,6 +114,7 @@ export function TaskForm({ onAddTask }: TaskFormProps) {
                       mode="single"
                       selected={field.value}
                       onSelect={field.onChange}
+                      disabled={(date) => date < new Date(new Date().setHours(0,0,0,0))}
                       initialFocus
                     />
                   </PopoverContent>
