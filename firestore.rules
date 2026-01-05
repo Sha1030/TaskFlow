@@ -1,62 +1,75 @@
 /**
- * Core Philosophy: This ruleset enforces a strict user-ownership model. All data
- * is sandboxed within a user-specific data tree, ensuring that a user can only
- * ever access their own information. Unauthorized access to other users' data
- * is strictly prohibited at the database level.
+ * Core Philosophy:
+ * This ruleset enforces a strict user-ownership model. All data is considered
+ * private and is accessible only by the authenticated user who created it.
+ * There is no public or shared data.
  *
- * Data Structure: The data is organized hierarchically. A top-level 'users'
- * collection holds individual user documents. All other user-specific data, such
- * as 'tasks', is stored in subcollections under that user's document.
- * e.g., /users/{userId}/tasks/{taskId}.
+ * Data Structure:
+ * The data is organized hierarchically. All user-specific data, such as tasks,
+ * is stored in a subcollection nested under that user's profile document.
+ * The primary structure is `/users/{userId}/tasks/{taskId}`. This path-based
+ * approach makes ownership implicit and security rules efficient.
  *
  * Key Security Decisions:
- * - User Isolation: The fundamental rule is `request.auth.uid == userId`. This
- *   simple check, applied throughout the ruleset, guarantees that all operations
- *   are scoped to the authenticated user's own data tree.
- * - No User Listing: Listing the entire '/users' collection is disabled to
- *   protect user privacy and prevent enumeration attacks. A user can only fetch
- *   their own profile document by its specific ID.
- * - Relational Integrity: On document creation, rules validate that internal ID
- *   fields (like `userId` on a Task) match the user ID in the document path.
- *   This creates a secure, unbreakable link between a document and its owner.
- *   These IDs are immutable and cannot be changed on update.
- *
- * Denormalization for Authorization: This ruleset leverages path-based security,
- * which is a form of denormalization. The owner's user ID is part of the document
- * path (e.g., /users/{userId}/...), which allows for fast and efficient security
- * checks without needing to read other documents (avoiding `get()` calls).
- *
- * Structural Segregation: The design uses separate collections for each user's
- * data (/users/{userId}/...), which is a natural form of structural segregation.
- * This prevents data from different users from being mixed and simplifies list
- * queries, as a client can only list documents within their own data tree.
+ * - User Enumeration Blocked: Listing documents in the top-level `/users`
+ *   collection is explicitly disallowed to prevent leaking user information.
+ * - Strict Path-Based Security: A user's access is determined by their UID
+ *   matching the `{userId}` wildcard in the document path. This avoids costly
+ *   `get()` calls and ensures high performance.
+ * - Relational Integrity: On creation, rules validate that denormalized
+ *   ownership fields (like `Task.userId`) match the user ID from the path,
+ *   enforcing data consistency from the start. These ownership fields are
+*    then made immutable on updates.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper functions to improve readability and reuse of logic.
+    // ----------------------------------------------------------------------
+    // Helper Functions
+    // ----------------------------------------------------------------------
+
+    /**
+     * Checks if the current request is from an authenticated user.
+     */
     function isSignedIn() {
       return request.auth != null;
     }
 
-    // Checks if the requesting user's ID matches the document's owner ID from the path.
+    /**
+     * Checks if the currently signed-in user's UID matches the provided userId.
+     * This is the primary function for verifying document ownership.
+     */
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
     }
 
-    // For update/delete, ensures the user is the owner AND the document already exists.
+    /**
+     * A robust check for update/delete operations. It verifies that the user
+     * is the owner AND that the document they are trying to modify actually
+     * exists. This prevents writes to non-existent paths.
+     */
     function isExistingOwner(userId) {
       return isOwner(userId) && resource != null;
     }
 
+    // ----------------------------------------------------------------------
+    // User Profiles (/users/{userId})
+    // ----------------------------------------------------------------------
+
     /**
-     * @description Users can create, read, update, and delete their own profile document.
-     * @path        /users/{userId}
-     * @allow       (create) A newly signed-up user with uid 'user123' to create their profile at '/users/user123'.
-     * @deny        (get) User 'user456' trying to read the profile at '/users/user123'.
-     * @deny        (list) Any user trying to list all documents in the '/users' collection.
-     * @principle   Restricts access to a user's own data tree and prevents user enumeration.
+     * @description
+     *   Manages user profile documents. A user can create their own profile,
+     *   and subsequently read, update, or delete it. Listing all user profiles
+     *   is strictly forbidden to prevent user enumeration.
+     * @path /users/{userId}
+     * @allow A signed-in user with UID 'user123' can (create) their own profile
+     *   at `/users/user123`.
+     * @deny A signed-in user 'user456' cannot (get) the profile for 'user123'
+     *   at `/users/user123`.
+     * @principle
+     *   Enforces strict document ownership and prevents data leakage by
+     *   disallowing collection-level reads.
      */
     match /users/{userId} {
       allow get: if isOwner(userId);
@@ -64,22 +77,32 @@ service cloud.firestore {
       allow create: if isOwner(userId) && request.resource.data.id == userId;
       allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
       allow delete: if isExistingOwner(userId);
-    }
 
-    /**
-     * @description A user can perform all operations (CRUD + list) on their own tasks.
-     * @path        /users/{userId}/tasks/{taskId}
-     * @allow       (create) User 'user123' creating a new task document in '/users/user123/tasks/'.
-     * @allow       (list) User 'user123' listing all tasks in their collection at '/users/user123/tasks'.
-     * @deny        (update) User 'user456' trying to update a task at '/users/user123/tasks/taskABC'.
-     * @principle   Enforces document ownership for all documents within a user's private subcollection.
-     */
-    match /users/{userId}/tasks/{taskId} {
-      allow get: if isOwner(userId);
-      allow list: if isOwner(userId);
-      allow create: if isOwner(userId) && request.resource.data.userId == userId;
-      allow update: if isOwner(userId);
-      allow delete: if isExistingOwner(userId);
+      // ----------------------------------------------------------------------
+      // User Tasks (/users/{userId}/tasks/{taskId})
+      // ----------------------------------------------------------------------
+
+      /**
+       * @description
+       *   Manages a user's private tasks. A user has full create, read, update,
+       *   and delete permissions for tasks under their own user path. No one
+       *   else can access them.
+       * @path /users/{userId}/tasks/{taskId}
+       * @allow A signed-in user with UID 'user123' can (list) all tasks at
+       *   `/users/user123/tasks`.
+       * @deny A signed-in user 'user456' cannot (get) a specific task at
+       *   `/users/user123/tasks/taskABC`.
+       * @principle
+       *   Restricts access to a user's own data tree using path-based security,
+       *   ensuring data isolation and privacy.
+       */
+      match /tasks/{taskId} {
+        allow get: if isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && request.resource.data.userId == userId;
+        allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
+        allow delete: if isExistingOwner(userId);
+      }
     }
   }
 }

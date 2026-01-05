@@ -56,22 +56,22 @@
           "description": "The user's email address.",
           "format": "email"
         },
-        "phoneNumber": {
+        "name": {
           "type": "string",
-          "description": "The user's phone number."
+          "description": "The user's display name."
         }
       },
       "required": [
         "id",
-        "email"
+        "email",
+        "name"
       ]
     }
   },
   "auth": {
     "providers": [
       "password",
-      "anonymous",
-      "phone"
+      "anonymous"
     ]
   },
   "firestore": {
@@ -83,11 +83,11 @@
           "schema": {
             "$ref": "#/backend/entities/User"
           },
-          "description": "Stores user profiles. Path-based ownership ensures only the user can access their profile.",
+          "description": "Stores user profiles.  The `userId` is the Firebase Authentication UID.",
           "params": [
             {
               "name": "userId",
-              "description": "The unique identifier for the user."
+              "description": "The Firebase Authentication UID of the user."
             }
           ]
         }
@@ -99,20 +99,20 @@
           "schema": {
             "$ref": "#/backend/entities/Task"
           },
-          "description": "Stores tasks belonging to a specific user. Path-based ownership ensures only the user can access their tasks.",
+          "description": "Stores tasks associated with a specific user. The `userId` is denormalized on each Task. The path inherently defines ownership.",
           "params": [
             {
               "name": "userId",
-              "description": "The unique identifier for the user."
+              "description": "The Firebase Authentication UID of the user who owns the task."
             },
             {
               "name": "taskId",
-              "description": "The unique identifier for the task."
+              "description": "The unique identifier of the task."
             }
           ]
         }
       }
     ],
-    "reasoning": "The Firestore structure is designed to ensure Authorization Independence, DBAC, and QAPs. User data is stored under `/users/{userId}` ensuring path-based ownership. Tasks are stored as subcollections under each user (`/users/{userId}/tasks/{taskId}`). This structure enforces that only the user has access to their tasks without needing `get()` calls in security rules, thus supporting atomic operations. The path-based ownership enables secure `list` operations (QAPs)."
+    "reasoning": "The Firestore structure is designed to ensure authorization independence and optimize security rules by adhering to the DBAC (Database-Based Access Control) principle. The primary data segregation is achieved by storing tasks directly under the user's document, enabling path-based ownership and simplifying access control. This eliminates the need for complex `get()` calls in security rules, enhancing both security and performance. Each Task is stored as a subcollection of `/users/{userId}`, which implicitly grants the user ownership. This structure supports secure list operations because tasks are isolated by user. The structure is based on path-based ownership `/users/{userId}/tasks/{taskId}`. The `userId` property on the `Task` entity itself serves as a redundant, denormalized value to support potential future queries, but the primary authorization mechanism remains path-based."
   }
 }
