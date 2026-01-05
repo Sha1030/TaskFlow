@@ -35,6 +35,7 @@ export function TaskForm({ onAddTask }: TaskFormProps) {
     defaultValues: {
       description: '',
       priority: 'medium',
+      category: 'work',
       dueDate: '',
     },
   });
@@ -64,12 +65,52 @@ export function TaskForm({ onAddTask }: TaskFormProps) {
                 </FormItem>
               )}
             />
-            <div className="flex flex-col sm:flex-row gap-4">
-              <FormField
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <FormField
+                    control={form.control}
+                    name="category"
+                    render={({ field }) => (
+                    <FormItem>
+                        <FormLabel>Category</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <FormControl>
+                            <SelectTrigger>
+                            <SelectValue placeholder="Select a category" />
+                            </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                            <SelectItem value="work">Work</SelectItem>
+                            <SelectItem value="personal">Personal</SelectItem>
+                            <SelectItem value="study">Study</SelectItem>
+                            <SelectItem value="habits">Habits</SelectItem>
+                        </SelectContent>
+                        </Select>
+                    </FormItem>
+                    )}
+                />
+                <FormField
+                    control={form.control}
+                    name="dueDate"
+                    render={({ field }) => (
+                    <FormItem>
+                        <FormLabel>Due Date</FormLabel>
+                        <FormControl>
+                        <Input
+                            type="date"
+                            min={today}
+                            {...field}
+                        />
+                        </FormControl>
+                        <FormMessage />
+                    </FormItem>
+                    )}
+                />
+            </div>
+             <FormField
                 control={form.control}
                 name="priority"
                 render={({ field }) => (
-                  <FormItem className="flex-1">
+                  <FormItem>
                     <FormLabel>Priority</FormLabel>
                     <Select onValueChange={field.onChange} defaultValue={field.value}>
                       <FormControl>
@@ -86,24 +127,6 @@ export function TaskForm({ onAddTask }: TaskFormProps) {
                   </FormItem>
                 )}
               />
-              <FormField
-                control={form.control}
-                name="dueDate"
-                render={({ field }) => (
-                  <FormItem className="flex-1">
-                    <FormLabel>Due Date</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="date"
-                        min={today}
-                        {...field}
-                      />
-                    </FormControl>
-                     <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
             <Button type="submit" className="w-full">
               <PlusCircle className="mr-2 h-4 w-4" /> Add Task
             </Button>

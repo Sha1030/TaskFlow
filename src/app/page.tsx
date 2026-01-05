@@ -1,17 +1,24 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useCollection, useFirestore, useMemoFirebase, useUser, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
 import type { Task } from '@/lib/types';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { ClipboardCheck, ListTodo, AlertCircle, CalendarCheck } from 'lucide-react';
+import { Card, CardContent } from '@/components/ui/card';
 import { TaskItem } from '@/components/TaskItem';
 import { deleteDocumentNonBlocking } from '@/firebase';
 import { isToday } from 'date-fns';
+import { Home, Briefcase, GraduationCap, Repeat } from 'lucide-react';
 
 const priorityOrder = { high: 1, medium: 2, low: 3 };
+
+const categoryIcons = {
+  personal: { icon: Home, color: 'text-pink-500' },
+  study: { icon: GraduationCap, color: 'text-teal-500' },
+  work: { icon: Briefcase, color: 'text-orange-500' },
+  habits: { icon: Repeat, color: 'text-indigo-500' },
+};
 
 export default function DashboardPage() {
   const { user, isUserLoading } = useUser();
@@ -31,16 +38,9 @@ export default function DashboardPage() {
 
   const { data: tasks, isLoading: areTasksLoading } = useCollection<Task>(tasksCollection);
 
-  const { stats, pendingTasks } = useMemo(() => {
-    const defaultStats = {
-      total: 0,
-      completed: 0,
-      pending: 0,
-      dueToday: 0,
-    };
-    
+  const { pendingTasks } = useMemo(() => {
     if (!tasks) {
-      return { stats: defaultStats, pendingTasks: [] };
+      return { pendingTasks: [] };
     }
 
     const allPendingTasks = tasks.filter(t => !t.completed);
@@ -64,12 +64,6 @@ export default function DashboardPage() {
     });
 
     return {
-      stats: {
-        total: tasks.length,
-        completed: tasks.filter(t => t.completed).length,
-        pending: allPendingTasks.length,
-        dueToday: todaysTasks.length,
-      },
       pendingTasks: todaysTasks,
     };
   }, [tasks]);
@@ -111,52 +105,19 @@ export default function DashboardPage() {
           <p className="text-muted-foreground">A quick overview of your tasks for today.</p>
         </header>
 
-        <div className="flex gap-4 overflow-x-auto pb-4 lg:grid lg:grid-cols-4 lg:pb-0">
-          <Card className="min-w-[200px] flex-1 lg:min-w-0">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total Tasks</CardTitle>
-              <ListTodo className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{stats.total}</div>
-            </CardContent>
-          </Card>
-          <Card className="min-w-[200px] flex-1 lg:min-w-0">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Today's Tasks</CardTitle>
-                  <CalendarCheck className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                  <div className="text-2xl font-bold">{stats.dueToday}</div>
-              </CardContent>
-          </Card>
-          <Card className="min-w-[200px] flex-1 lg:min-w-0">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Pending Tasks</CardTitle>
-              <AlertCircle className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{stats.pending}</div>
-            </CardContent>
-          </Card>
-          <Card className="min-w-[200px] flex-1 lg:min-w-0">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Completed</CardTitle>
-              <ClipboardCheck className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{stats.completed}</div>
-              <p className="text-xs text-muted-foreground">out of {stats.total} tasks</p>
-            </CardContent>
-          </Card>
+         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          {Object.entries(categoryIcons).map(([key, { icon: Icon, color }]) => (
+            <Card key={key} className="shadow-lg hover:shadow-xl transition-shadow duration-300 bg-white/80 dark:bg-card/80 backdrop-blur-sm">
+                <CardContent className="p-4 flex flex-col items-start gap-2">
+                    <Icon className={`h-6 w-6 ${color}`} />
+                    <p className="font-semibold capitalize text-foreground">{key}</p>
+                </CardContent>
+            </Card>
+          ))}
         </div>
 
         <Card>
-          <CardHeader>
-            <CardTitle>Today's Tasks</CardTitle>
-            <p className="text-sm text-muted-foreground">Here are your outstanding tasks due today.</p>
-          </CardHeader>
-          <CardContent>
+          <CardContent className="p-4">
             {pendingTasks.length > 0 ? (
               <div className="space-y-2">
                 {pendingTasks.map((task) => (

@@ -64,7 +64,7 @@ service cloud.firestore {
      */
     function hasValidTaskDataOnCreate(taskId) {
       // Enforces that the document's internal ID matches its path ID.
-      return request.resource.data.id == taskId;
+      return request.resource.data.id == taskId && request.resource.data.category in ['work', 'personal', 'study', 'habits'];
     }
 
     /**

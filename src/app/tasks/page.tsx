@@ -48,7 +48,8 @@ export default function TasksPage() {
     const newTask: Omit<Task, 'id' | 'createdAt' | 'completed'> & { id: string } = {
         id: newDocRef.id,
         description: data.description,
-        priority: data.priority ?? 'medium'
+        priority: data.priority ?? 'medium',
+        category: data.category ?? 'work'
     };
     
     const dataToSet: any = {

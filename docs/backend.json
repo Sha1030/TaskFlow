@@ -22,12 +22,18 @@
             "type": "string",
             "format": "date-time",
             "description": "The timestamp when the task was created."
+        },
+        "category": {
+            "type": "string",
+            "description": "The category of the task.",
+            "enum": ["work", "personal", "study", "habits"]
         }
       },
       "required": [
         "id",
         "description",
-        "isCompleted"
+        "isCompleted",
+        "category"
       ]
     }
   },
