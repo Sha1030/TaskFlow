@@ -105,29 +105,25 @@ export default function DashboardPage() {
   return (
     <main className="flex-grow container mx-auto p-4 md:p-8">
       <div className="space-y-8">
-        <header>
-          <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
-          <p className="text-muted-foreground">A quick overview of your tasks for today.</p>
-        </header>
-
-         <div className="w-full overflow-x-auto pb-4">
-            <div className="flex flex-nowrap gap-4 md:grid md:grid-cols-4">
-                {stats.map((stat) => (
-                    <Card key={stat.name} className="min-w-[180px] flex-shrink-0 md:min-w-0">
-                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                            <CardTitle className="text-sm font-medium">{stat.name}</CardTitle>
-                            <stat.icon className="h-4 w-4 text-muted-foreground" />
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold">{stat.value}</div>
-                        </CardContent>
-                    </Card>
-                ))}
-            </div>
+         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            {stats.map((stat) => (
+                <Card key={stat.name}>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">{stat.name}</CardTitle>
+                        <stat.icon className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                        <div className="text-2xl font-bold">{stat.value}</div>
+                    </CardContent>
+                </Card>
+            ))}
         </div>
 
         <Card>
-          <CardContent className="p-4 pt-4">
+          <CardHeader>
+            <CardTitle>Today's Tasks</CardTitle>
+          </CardHeader>
+          <CardContent className="p-4 pt-0">
             {todaysTasks.length > 0 ? (
               <div className="space-y-2">
                 {todaysTasks.map((task) => (
