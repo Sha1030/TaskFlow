@@ -7,8 +7,10 @@ import { collection } from 'firebase/firestore';
 import type { Task } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ClipboardCheck, ListTodo, AlertCircle, Clock } from 'lucide-react';
-import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip } from 'recharts';
 import { isToday } from 'date-fns';
+import { TaskItem } from '@/components/TaskItem';
+import { updateDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase';
+import { doc } from 'firebase/firestore';
 
 export default function DashboardPage() {
   const { user, isUserLoading } = useUser();
@@ -28,42 +30,66 @@ export default function DashboardPage() {
 
   const { data: tasks, isLoading: areTasksLoading } = useCollection<Task>(tasksCollection);
 
-  const stats = useMemo(() => {
+  const { stats, dueTodayTasks } = useMemo(() => {
+    const defaultStats = {
+      total: 0,
+      completed: 0,
+      pending: 0,
+      dueToday: 0,
+    };
+    
     if (!tasks) {
-      return {
-        total: 0,
-        completed: 0,
-        pending: 0,
-        dueToday: 0,
-        priorityCounts: { high: 0, medium: 0, low: 0 },
-      };
+      return { stats: defaultStats, dueTodayTasks: [] };
     }
 
-    const priorityCounts = { high: 0, medium: 0, low: 0 };
     let dueToday = 0;
+    const dueTodayTasks: Task[] = [];
 
     tasks.forEach(task => {
       if (!task.completed) {
-        priorityCounts[task.priority]++;
         const dueDate = task.dueDate instanceof Date ? task.dueDate : (task.dueDate as any)?.toDate();
         if (dueDate && isToday(dueDate)) {
           dueToday++;
+          dueTodayTasks.push(task);
         }
       }
     });
 
     return {
-      total: tasks.length,
-      completed: tasks.filter(t => t.completed).length,
-      pending: tasks.filter(t => !t.completed).length,
-      dueToday: dueToday,
-      priorityCounts: [
-        { name: 'High', count: priorityCounts.high, fill: 'hsl(var(--destructive))' },
-        { name: 'Medium', count: priorityCounts.medium, fill: 'hsl(var(--primary))' },
-        { name: 'Low', count: priorityCounts.low, fill: 'hsl(var(--muted-foreground))' },
-      ],
+      stats: {
+        total: tasks.length,
+        completed: tasks.filter(t => t.completed).length,
+        pending: tasks.filter(t => !t.completed).length,
+        dueToday: dueToday,
+      },
+      dueTodayTasks: dueTodayTasks.sort((a,b) => {
+        const priorityOrder = { high: 0, medium: 1, low: 2 };
+        return priorityOrder[a.priority] - priorityOrder[b.priority];
+      })
     };
   }, [tasks]);
+
+  const toggleTaskCompletion = (taskId: string) => {
+    if (!user) return;
+    const taskRef = doc(firestore, 'users', user.uid, 'tasks', taskId);
+    const task = tasks?.find(t => t.id === taskId);
+    if(task) {
+        updateDocumentNonBlocking(taskRef, { completed: !task.completed });
+    }
+  };
+
+  const deleteTask = (taskId: string) => {
+    if (!user) return;
+    const taskRef = doc(firestore, 'users', user.uid, 'tasks', taskId);
+    deleteDocumentNonBlocking(taskRef);
+  };
+  
+  const updateTaskPriority = (taskId: string, priority: Task['priority']) => {
+    if (!user) return;
+    const taskRef = doc(firestore, 'users', user.uid, 'tasks', taskId);
+    updateDocumentNonBlocking(taskRef, { priority });
+  };
+
 
   if (isUserLoading || areTasksLoading || !user) {
     return (
@@ -123,38 +149,27 @@ export default function DashboardPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Pending Tasks by Priority</CardTitle>
-            <p className="text-sm text-muted-foreground">A breakdown of your active tasks.</p>
+            <CardTitle>Due Today</CardTitle>
+            <p className="text-sm text-muted-foreground">Here are the tasks you need to focus on today.</p>
           </CardHeader>
-          <CardContent className="h-80">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={stats.priorityCounts}>
-                <XAxis
-                  dataKey="name"
-                  stroke="#888888"
-                  fontSize={12}
-                  tickLine={false}
-                  axisLine={false}
-                />
-                <YAxis
-                  stroke="#888888"
-                  fontSize={12}
-                  tickLine={false}
-                  axisLine={false}
-                  allowDecimals={false}
-                  width={20}
-                />
-                <Tooltip
-                  cursor={{ fill: 'hsl(var(--muted))' }}
-                  contentStyle={{ 
-                    backgroundColor: 'hsl(var(--background))', 
-                    border: '1px solid hsl(var(--border))', 
-                    borderRadius: 'var(--radius)' 
-                  }}
-                />
-                <Bar dataKey="count" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+          <CardContent>
+            {dueTodayTasks.length > 0 ? (
+              <div className="space-y-2">
+                {dueTodayTasks.map((task) => (
+                  <TaskItem
+                    key={task.id}
+                    task={task}
+                    onToggleCompletion={toggleTaskCompletion}
+                    onDelete={deleteTask}
+                    onUpdatePriority={updateTaskPriority}
+                  />
+                ))}
+              </div>
+            ) : (
+              <p className="text-muted-foreground text-center py-8">
+                No tasks due today. Great job! 🚀
+              </p>
+            )}
           </CardContent>
         </Card>
       </div>
