@@ -11,37 +11,20 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import {
-  ArrowDown,
-  ArrowUp,
-  CalendarDays,
-  Minus,
   MoreVertical,
   Trash2,
 } from 'lucide-react';
-import { format, isPast } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
-import type { Timestamp } from 'firebase/firestore';
 
 type TaskItemProps = {
   task: Task;
   onToggleCompletion: (taskId: string) => void;
   onDelete: (taskId: string) => void;
-  onUpdatePriority: (taskId: string, priority: Task['priority']) => void;
 };
 
-const priorityConfig = {
-  high: { icon: ArrowUp, label: 'High', className: 'text-destructive' },
-  medium: { icon: Minus, label: 'Medium', className: 'text-primary' },
-  low: { icon: ArrowDown, label: 'Low', className: 'text-muted-foreground' },
-};
 
-export function TaskItem({ task, onToggleCompletion, onDelete, onUpdatePriority }: TaskItemProps) {
-  const PriorityIcon = priorityConfig[task.priority].icon;
-  const priorityClassName = priorityConfig[task.priority].className;
-
-  const dueDate = task.dueDate instanceof Date ? task.dueDate : (task.dueDate as Timestamp)?.toDate();
-
+export function TaskItem({ task, onToggleCompletion, onDelete }: TaskItemProps) {
   return (
     <>
     <div className={cn(
@@ -65,21 +48,6 @@ export function TaskItem({ task, onToggleCompletion, onDelete, onUpdatePriority 
         >
           {task.description}
         </label>
-        <div className="flex items-center flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-          {dueDate && (
-            <div className={cn(
-                "flex items-center gap-1.5",
-                isPast(dueDate) && !task.completed && "text-destructive"
-            )}>
-              <CalendarDays className="h-4 w-4" />
-              <span>{format(dueDate, 'MMM d, yyyy')}</span>
-            </div>
-          )}
-          <div className={cn("flex items-center gap-1.5", priorityClassName)}>
-            <PriorityIcon className="h-4 w-4" />
-            <span>{priorityConfig[task.priority].label} Priority</span>
-          </div>
-        </div>
       </div>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
@@ -89,16 +57,6 @@ export function TaskItem({ task, onToggleCompletion, onDelete, onUpdatePriority 
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem onClick={() => onUpdatePriority(task.id, 'high')}>
-            <ArrowUp className="mr-2 h-4 w-4 text-destructive" /> Set High Priority
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => onUpdatePriority(task.id, 'medium')}>
-            <Minus className="mr-2 h-4 w-4 text-primary" /> Set Medium Priority
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => onUpdatePriority(task.id, 'low')}>
-            <ArrowDown className="mr-2 h-4 w-4 text-muted-foreground" /> Set Low Priority
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
           <DropdownMenuItem className="text-destructive focus:text-destructive focus:bg-destructive/10" onClick={() => onDelete(task.id)}>
             <Trash2 className="mr-2 h-4 w-4" /> Delete Task
           </DropdownMenuItem>

@@ -14,25 +14,19 @@
           "type": "string",
           "description": "Detailed description of the task."
         },
-        "dueDate": {
-          "type": "string",
-          "description": "The date and time when the task is due.",
-          "format": "date-time"
-        },
-        "priority": {
-          "type": "string",
-          "description": "The priority level of the task (e.g., high, medium, low)."
-        },
         "isCompleted": {
           "type": "boolean",
           "description": "Indicates whether the task has been completed."
+        },
+        "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The timestamp when the task was created."
         }
       },
       "required": [
         "id",
         "description",
-        "dueDate",
-        "priority",
         "isCompleted"
       ]
     }
