@@ -111,46 +111,44 @@ export default function DashboardPage() {
           <p className="text-muted-foreground">A quick overview of your tasks for today.</p>
         </header>
 
-        <div className="hidden lg:grid lg:grid-cols-4 lg:gap-4">
-          <div className="flex gap-4 overflow-x-auto pb-4 lg:pb-0 lg:grid lg:grid-cols-4 lg:col-span-4">
-            <Card className="min-w-[220px] flex-1 lg:min-w-0">
+        <div className="flex gap-4 overflow-x-auto pb-4 lg:grid lg:grid-cols-4 lg:pb-0">
+          <Card className="min-w-[200px] flex-1 lg:min-w-0">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Total Tasks</CardTitle>
+              <ListTodo className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{stats.total}</div>
+            </CardContent>
+          </Card>
+          <Card className="min-w-[200px] flex-1 lg:min-w-0">
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Total Tasks</CardTitle>
-                <ListTodo className="h-4 w-4 text-muted-foreground" />
+                  <CardTitle className="text-sm font-medium">Today's Tasks</CardTitle>
+                  <CalendarCheck className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold">{stats.total}</div>
+                  <div className="text-2xl font-bold">{stats.dueToday}</div>
               </CardContent>
-            </Card>
-            <Card className="min-w-[220px] flex-1 lg:min-w-0">
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium">Today's Tasks</CardTitle>
-                    <CalendarCheck className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                    <div className="text-2xl font-bold">{stats.dueToday}</div>
-                </CardContent>
-            </Card>
-            <Card className="min-w-[220px] flex-1 lg:min-w-0">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Pending Tasks</CardTitle>
-                <AlertCircle className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{stats.pending}</div>
-              </CardContent>
-            </Card>
-            <Card className="min-w-[220px] flex-1 lg:min-w-0">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Completed</CardTitle>
-                <ClipboardCheck className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{stats.completed}</div>
-                <p className="text-xs text-muted-foreground">out of {stats.total} tasks</p>
-              </CardContent>
-            </Card>
-          </div>
+          </Card>
+          <Card className="min-w-[200px] flex-1 lg:min-w-0">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Pending Tasks</CardTitle>
+              <AlertCircle className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{stats.pending}</div>
+            </CardContent>
+          </Card>
+          <Card className="min-w-[200px] flex-1 lg:min-w-0">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Completed</CardTitle>
+              <ClipboardCheck className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{stats.completed}</div>
+              <p className="text-xs text-muted-foreground">out of {stats.total} tasks</p>
+            </CardContent>
+          </Card>
         </div>
 
         <Card>
