@@ -6,15 +6,24 @@ import { TaskForm } from '@/components/TaskForm';
 import { TaskList } from '@/components/TaskList';
 import type { Task, TaskFormData } from '@/lib/types';
 import { useAuth, useCollection, useFirestore, useMemoFirebase, useUser } from '@/firebase';
-import { deleteDocumentNonBlocking, setDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { setDocumentNonBlocking, updateDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase';
 import { collection, doc, serverTimestamp } from 'firebase/firestore';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Button } from '@/components/ui/button';
+import { PlusCircle } from 'lucide-react';
 
 export default function TasksPage() {
   const { user, isUserLoading } = useUser();
-  const auth = useAuth();
   const firestore = useFirestore();
   const router = useRouter();
 
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [notificationPermission, setNotificationPermission] = useState('default');
   const [notifiedTaskIds, setNotifiedTaskIds] = useState<Set<string>>(new Set());
 
@@ -85,10 +94,11 @@ export default function TasksPage() {
 
 
   const addTask = (data: TaskFormData) => {
-    if (!tasksCollection) return;
-    const newDocRef = doc(tasksCollection);
+    if (!user) return;
+    const tasksCollectionRef = collection(firestore, 'users', user.uid, 'tasks');
+    const newDocRef = doc(tasksCollectionRef);
     
-    const newTask = {
+    const newTask: Task = {
       ...data,
       id: newDocRef.id,
       completed: false,
@@ -96,6 +106,7 @@ export default function TasksPage() {
     };
     
     setDocumentNonBlocking(newDocRef, newTask, {});
+    setIsDialogOpen(false); // Close dialog on submit
   };
 
   const toggleTaskCompletion = (taskId: string) => {
@@ -164,7 +175,22 @@ export default function TasksPage() {
   return (
     <main className="flex-grow container mx-auto p-4 md:p-8">
         <div className="max-w-6xl mx-auto grid gap-8">
-          <div className="max-w-3xl mx-auto w-full grid gap-8">
+          <div className="flex justify-between items-center">
+             <h1 className="text-3xl font-bold tracking-tight">My Tasks</h1>
+            <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+              <DialogTrigger asChild>
+                <Button>
+                  <PlusCircle className="mr-2 h-4 w-4" /> Add New Task
+                </Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Add a new task</DialogTitle>
+                </DialogHeader>
+                <TaskForm onAddTask={addTask} />
+              </DialogContent>
+            </Dialog>
+          </div>
             {notificationPermission === 'default' && (
               <div className="bg-muted border border-border rounded-lg p-4 flex items-center justify-between">
                   <p className="text-sm text-muted-foreground">Enable notifications to get task reminders.</p>
@@ -173,8 +199,6 @@ export default function TasksPage() {
                   </button>
               </div>
             )}
-            <TaskForm onAddTask={addTask} />
-          </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
             <TaskList
