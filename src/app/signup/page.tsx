@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, FormEvent } from 'react';
+import { useState, FormEvent, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useAuth, useFirestore } from '@/firebase';
+import { useAuth, useFirestore, useUser } from '@/firebase';
 import { createUserWithEmailAndPassword } from 'firebase/auth';
 import { useToast } from '@/hooks/use-toast';
 import { ListTodo } from 'lucide-react';
@@ -30,6 +30,13 @@ export default function SignUpPage() {
   const firestore = useFirestore();
   const router = useRouter();
   const { toast } = useToast();
+  const { user: authUser, isUserLoading } = useUser();
+
+  useEffect(() => {
+    if (!isUserLoading && authUser) {
+      router.push('/dashboard');
+    }
+  }, [authUser, isUserLoading, router]);
 
   const handleEmailSignUp = async (e: FormEvent) => {
     e.preventDefault();
@@ -66,6 +73,14 @@ export default function SignUpPage() {
     }
   };
 
+  if (isUserLoading || authUser) {
+    return (
+        <div className="flex-grow flex items-center justify-center h-screen">
+            <div className="loader ease-linear rounded-full border-4 border-t-4 border-gray-200 h-12 w-12"></div>
+        </div>
+    );
+  }
+  
   return (
     <div className="flex items-center justify-center min-h-screen bg-background">
       <Card className="w-full max-w-md mx-4">
