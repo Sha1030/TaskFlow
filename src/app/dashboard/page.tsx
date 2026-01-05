@@ -1,7 +1,6 @@
 'use client';
 
-import { useEffect, useMemo } from 'react';
-import { useRouter } from 'next/navigation';
+import { useMemo } from 'react';
 import { useCollection, useFirestore, useMemoFirebase, useUser, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
 import type { Task } from '@/lib/types';
@@ -10,21 +9,12 @@ import { TaskItem } from '@/components/TaskItem';
 import { deleteDocumentNonBlocking } from '@/firebase';
 import { isToday } from 'date-fns';
 import { List, ListChecks, Calendar, CheckSquare } from 'lucide-react';
-import { Textarea } from '@/components/ui/textarea';
-import { Button } from '@/components/ui/button';
 
 const priorityOrder = { high: 1, medium: 2, low: 3 };
 
 export default function DashboardPage() {
   const { user, isUserLoading } = useUser();
   const firestore = useFirestore();
-  const router = useRouter();
-
-  useEffect(() => {
-    if (!isUserLoading && !user) {
-      router.push('/login');
-    }
-  }, [user, isUserLoading, router]);
 
   const tasksCollection = useMemoFirebase(() => {
     if (!user) return null;
@@ -120,9 +110,6 @@ export default function DashboardPage() {
         </div>
         
         <Card>
-          <CardHeader>
-            <CardTitle>Today's Tasks</CardTitle>
-          </CardHeader>
           <CardContent className="p-4 pt-0">
             {todaysTasks.length > 0 ? (
               <div className="space-y-2">
