@@ -6,13 +6,17 @@
       "type": "object",
       "description": "Represents a task in the TaskFlow application.",
       "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Task entity."
+        },
         "description": {
           "type": "string",
           "description": "Detailed description of the task."
         },
         "dueDate": {
           "type": "string",
-          "description": "The date when the task is due.",
+          "description": "The date and time when the task is due.",
           "format": "date-time"
         },
         "priority": {
@@ -21,14 +25,41 @@
         },
         "completed": {
           "type": "boolean",
-          "description": "Indicates whether the task is completed or not."
+          "description": "Indicates whether the task has been completed."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N Task)"
         }
       },
       "required": [
+        "id",
         "description",
         "dueDate",
         "priority",
-        "completed"
+        "completed",
+        "userId"
+      ]
+    },
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user of the TaskFlow application.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the User entity."
+        },
+        "email": {
+          "type": "string",
+          "description": "The user's email address.",
+          "format": "email"
+        }
+      },
+      "required": [
+        "id",
+        "email"
       ]
     }
   },
@@ -41,13 +72,29 @@
   "firestore": {
     "structure": [
       {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores user profiles. Path-based ownership ensures only the user can access their profile.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user."
+            }
+          ]
+        }
+      },
+      {
         "path": "/users/{userId}/tasks/{taskId}",
         "definition": {
           "entityName": "Task",
           "schema": {
             "$ref": "#/backend/entities/Task"
           },
-          "description": "Stores task information for a specific user. Only the user identified by {userId} can access tasks under this path.",
+          "description": "Stores tasks belonging to a specific user. Path-based ownership ensures only the user can access their tasks.",
           "params": [
             {
               "name": "userId",
@@ -61,6 +108,6 @@
         }
       }
     ],
-    "reasoning": "The Firestore structure is designed to be simple and secure, focusing on individual user task management. Each user has their own collection of tasks, providing clear ownership and easy-to-define security rules. This design promotes Authorization Independence by ensuring that task access is solely determined by the user's authentication status and path ownership, eliminating the need for complex `get()` calls in security rules. This supports secure `list` operations (QAPs) by limiting access to only the authenticated user's tasks. There is no need to denormalize authorization data, because each task is owned by the user whose ID is present in the path."
+    "reasoning": "The Firestore structure is designed to ensure Authorization Independence, DBAC, and QAPs. User data is stored under `/users/{userId}` ensuring path-based ownership. Tasks are stored as subcollections under each user (`/users/{userId}/tasks/{taskId}`). This structure enforces that only the user has access to their tasks without needing `get()` calls in security rules, thus supporting atomic operations. The path-based ownership enables secure `list` operations (QAPs)."
   }
 }
