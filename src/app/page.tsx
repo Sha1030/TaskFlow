@@ -7,7 +7,7 @@ import { TaskForm } from '@/components/TaskForm';
 import { TaskList } from '@/components/TaskList';
 import type { Task, TaskFormData } from '@/lib/types';
 import { useAuth, useCollection, useFirestore, useMemoFirebase, useUser } from '@/firebase';
-import { addDocumentNonBlocking, deleteDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { addDocumentNonBlocking, deleteDocumentNonBlocking, setDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { collection, doc, serverTimestamp } from 'firebase/firestore';
 
 export default function Home() {
@@ -85,12 +85,18 @@ export default function Home() {
 
   const addTask = (data: TaskFormData) => {
     if (!tasksCollection) return;
+    // Generate a new document reference with a unique ID
+    const newDocRef = doc(tasksCollection);
+    
     const newTask = {
       ...data,
+      id: newDocRef.id, // Assign the unique ID to the task data
       completed: false,
       createdAt: serverTimestamp(),
     };
-    addDocumentNonBlocking(tasksCollection, newTask);
+    
+    // Use setDocumentNonBlocking with the new reference
+    setDocumentNonBlocking(newDocRef, newTask, {});
   };
 
   const toggleTaskCompletion = (taskId: string) => {
