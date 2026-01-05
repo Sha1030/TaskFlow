@@ -23,6 +23,7 @@ import {
 import { cn } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
+import { format } from 'date-fns';
 
 type TaskItemProps = {
   task: Task;
@@ -39,6 +40,9 @@ const priorityStyles = {
 }
 
 export function TaskItem({ task, onToggleCompletion, onDelete, onUpdatePriority }: TaskItemProps) {
+    const formattedDueDate = task.dueDate
+    ? format(typeof task.dueDate === 'string' ? new Date(task.dueDate) : (task.dueDate as any).toDate(), 'MMM d')
+    : null;
 
   return (
     <>
@@ -68,6 +72,12 @@ export function TaskItem({ task, onToggleCompletion, onDelete, onUpdatePriority 
                 <Badge variant="outline" className={cn("capitalize", priorityStyles[task.priority])}>
                     {task.priority}
                 </Badge>
+            )}
+            {formattedDueDate && (
+                <div className="flex items-center gap-1">
+                    <CalendarIcon className="h-3 w-3" />
+                    <span>{formattedDueDate}</span>
+                </div>
             )}
         </div>
       </div>

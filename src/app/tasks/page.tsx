@@ -1,11 +1,11 @@
 'use client';
 
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { TaskForm } from '@/components/TaskForm';
 import { TaskList } from '@/components/TaskList';
 import type { Task, TaskFormData } from '@/lib/types';
-import { useAuth, useCollection, useFirestore, useMemoFirebase, useUser } from '@/firebase';
+import { useUser, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { setDocumentNonBlocking, updateDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase';
 import { collection, doc, serverTimestamp, Timestamp } from 'firebase/firestore';
 import {
@@ -45,18 +45,23 @@ export default function TasksPage() {
     const tasksCollectionRef = collection(firestore, 'users', user.uid, 'tasks');
     const newDocRef = doc(tasksCollectionRef);
     
-    const newTask: Omit<Task, 'id' | 'priority' | 'dueDate'> & { id?: string, priority: 'low' | 'medium' | 'high', dueDate?: any } = {
+    const newTask: Omit<Task, 'id' | 'createdAt' | 'completed'> & { id: string } = {
+        id: newDocRef.id,
         description: data.description,
-        completed: false,
-        createdAt: serverTimestamp(),
         priority: data.priority ?? 'medium'
     };
     
+    const dataToSet: any = {
+      ...newTask,
+      completed: false,
+      createdAt: serverTimestamp(),
+    };
+
     if(data.dueDate) {
-        newTask.dueDate = Timestamp.fromDate(data.dueDate);
+        dataToSet.dueDate = Timestamp.fromDate(new Date(data.dueDate));
     }
     
-    setDocumentNonBlocking(newDocRef, { ...newTask, id: newDocRef.id }, {});
+    setDocumentNonBlocking(newDocRef, dataToSet, {});
     setIsDialogOpen(false); // Close dialog on submit
   };
 
@@ -85,11 +90,19 @@ export default function TasksPage() {
     if (!tasks) return { activeTasks: [], completedTasks: [] };
     
     const sortedTasks = [...tasks].sort((a, b) => {
+      // Sort by due date first (nulls last)
+      const aDueDate = a.dueDate ? (a.dueDate as any).toDate().getTime() : Infinity;
+      const bDueDate = b.dueDate ? (b.dueDate as any).toDate().getTime() : Infinity;
+      if (aDueDate !== bDueDate) {
+        return aDueDate - bDueDate;
+      }
+      // Then by priority
       const aPriority = priorityOrder[a.priority] || 3;
       const bPriority = priorityOrder[b.priority] || 3;
       if (aPriority !== bPriority) {
         return aPriority - bPriority;
       }
+      // Finally by creation date
       const aCreated = a.createdAt ? (a.createdAt as any).toDate().getTime() : 0;
       const bCreated = b.createdAt ? (b.createdAt as any).toDate().getTime() : 0;
       return bCreated - aCreated;

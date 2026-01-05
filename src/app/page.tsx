@@ -3,13 +3,14 @@
 import { useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useCollection, useFirestore, useMemoFirebase, useUser } from '@/firebase';
-import { collection, Timestamp } from 'firebase/firestore';
+import { collection } from 'firebase/firestore';
 import type { Task } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { ClipboardCheck, ListTodo, AlertCircle, Clock } from 'lucide-react';
+import { ClipboardCheck, ListTodo, AlertCircle } from 'lucide-react';
 import { TaskItem } from '@/components/TaskItem';
 import { updateDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase';
 import { doc } from 'firebase/firestore';
+import { isToday } from 'date-fns';
 
 
 const priorityOrder = { high: 1, medium: 2, low: 3 };
@@ -43,34 +44,34 @@ export default function DashboardPage() {
       return { stats: defaultStats, pendingTasks: [] };
     }
 
-    const sortedTasks = [...tasks].sort((a, b) => {
-      // Sort by due date first (nulls last)
-      const aDueDate = a.dueDate ? (a.dueDate as any).toDate().getTime() : Infinity;
-      const bDueDate = b.dueDate ? (b.dueDate as any).toDate().getTime() : Infinity;
-      if (aDueDate !== bDueDate) {
-        return aDueDate - bDueDate;
-      }
-      // Then by priority
-      const aPriority = priorityOrder[a.priority] || 3;
-      const bPriority = priorityOrder[b.priority] || 3;
-      if (aPriority !== bPriority) {
-        return aPriority - bPriority;
-      }
-      // Finally by creation date
-      const aCreated = a.createdAt ? (a.createdAt as any).toDate().getTime() : 0;
-      const bCreated = b.createdAt ? (b.createdAt as any).toDate().getTime() : 0;
-      return bCreated - aCreated;
-    });
+    const allPendingTasks = tasks.filter(t => !t.completed);
 
-    const pending = sortedTasks.filter(t => !t.completed);
+    const todaysTasks = allPendingTasks.filter(task => {
+        if (!task.dueDate) return false;
+        // The dueDate can be a string or a Firestore Timestamp.
+        // If it's a string, it's from the form submission before being sent to Firestore.
+        const date = typeof task.dueDate === 'string' ? new Date(task.dueDate) : (task.dueDate as any).toDate();
+        return isToday(date);
+    }).sort((a, b) => {
+        // Sort by priority first
+        const aPriority = priorityOrder[a.priority] || 3;
+        const bPriority = priorityOrder[b.priority] || 3;
+        if (aPriority !== bPriority) {
+          return aPriority - bPriority;
+        }
+        // Then by creation date
+        const aCreated = a.createdAt ? (a.createdAt as any).toDate().getTime() : 0;
+        const bCreated = b.createdAt ? (b.createdAt as any).toDate().getTime() : 0;
+        return bCreated - aCreated;
+    });
 
     return {
       stats: {
         total: tasks.length,
         completed: tasks.filter(t => t.completed).length,
-        pending: pending.length,
+        pending: allPendingTasks.length,
       },
-      pendingTasks: pending,
+      pendingTasks: todaysTasks,
     };
   }, [tasks]);
 
@@ -108,7 +109,7 @@ export default function DashboardPage() {
       <div className="space-y-8">
         <header>
           <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
-          <p className="text-muted-foreground">A quick overview of your tasks.</p>
+          <p className="text-muted-foreground">A quick overview of your tasks for today.</p>
         </header>
 
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -144,8 +145,8 @@ export default function DashboardPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Pending Tasks</CardTitle>
-            <p className="text-sm text-muted-foreground">Here are your outstanding tasks.</p>
+            <CardTitle>Today's Tasks</CardTitle>
+            <p className="text-sm text-muted-foreground">Here are your outstanding tasks due today.</p>
           </CardHeader>
           <CardContent>
             {pendingTasks.length > 0 ? (
@@ -162,7 +163,7 @@ export default function DashboardPage() {
               </div>
             ) : (
               <p className="text-muted-foreground text-center py-8">
-                No pending tasks. Great job! 🚀
+                No tasks due today. Enjoy your day! 🚀
               </p>
             )}
           </CardContent>
