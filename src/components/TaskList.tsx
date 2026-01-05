@@ -7,9 +7,10 @@ type TaskListProps = {
   tasks: Task[];
   onToggleCompletion: (taskId: string) => void;
   onDelete: (taskId: string) => void;
+  onUpdatePriority: (taskId: string, priority: 'low' | 'medium' | 'high') => void;
 };
 
-export function TaskList({ title, tasks, onToggleCompletion, onDelete }: TaskListProps) {
+export function TaskList({ title, tasks, onToggleCompletion, onDelete, onUpdatePriority }: TaskListProps) {
   return (
     <Card className="shadow-sm">
       <CardHeader>
@@ -24,6 +25,7 @@ export function TaskList({ title, tasks, onToggleCompletion, onDelete }: TaskLis
                 task={task}
                 onToggleCompletion={onToggleCompletion}
                 onDelete={onDelete}
+                onUpdatePriority={onUpdatePriority}
               />
             ))}
           </div>

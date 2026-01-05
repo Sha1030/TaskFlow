@@ -7,6 +7,10 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuPortal,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
@@ -19,12 +23,12 @@ import {
 import { cn } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
-import { format, isToday, isTomorrow } from 'date-fns';
 
 type TaskItemProps = {
   task: Task;
   onToggleCompletion: (taskId: string) => void;
   onDelete: (taskId: string) => void;
+  onUpdatePriority: (taskId: string, priority: 'low' | 'medium' | 'high') => void;
 };
 
 
@@ -34,15 +38,7 @@ const priorityStyles = {
     low: 'bg-green-100 text-green-800 border-green-200 dark:bg-green-900/50 dark:text-green-300 dark:border-green-700/80'
 }
 
-function formatDate(date: Date) {
-    if(isToday(date)) return "Today";
-    if(isTomorrow(date)) return "Tomorrow";
-    return format(date, "MMM d");
-}
-
-
-export function TaskItem({ task, onToggleCompletion, onDelete }: TaskItemProps) {
-  const dueDate = task.dueDate ? (task.dueDate as any).toDate() : null;
+export function TaskItem({ task, onToggleCompletion, onDelete, onUpdatePriority }: TaskItemProps) {
 
   return (
     <>
@@ -68,13 +64,6 @@ export function TaskItem({ task, onToggleCompletion, onDelete }: TaskItemProps) 
           {task.description}
         </label>
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            {dueDate && (
-                <div className="flex items-center gap-1">
-                    <CalendarIcon className="h-4 w-4" />
-                    <span>{formatDate(dueDate)}</span>
-                </div>
-            )}
-            {dueDate && task.priority && <Separator orientation="vertical" className="h-4" />}
             {task.priority && (
                 <Badge variant="outline" className={cn("capitalize", priorityStyles[task.priority])}>
                     {task.priority}
@@ -90,6 +79,20 @@ export function TaskItem({ task, onToggleCompletion, onDelete }: TaskItemProps) 
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger>
+              <Flag className="mr-2 h-4 w-4" />
+              <span>Change Priority</span>
+            </DropdownMenuSubTrigger>
+            <DropdownMenuPortal>
+              <DropdownMenuSubContent>
+                <DropdownMenuItem onClick={() => onUpdatePriority(task.id, 'high')}>High</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => onUpdatePriority(task.id, 'medium')}>Medium</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => onUpdatePriority(task.id, 'low')}>Low</DropdownMenuItem>
+              </DropdownMenuSubContent>
+            </DropdownMenuPortal>
+          </DropdownMenuSub>
+          <DropdownMenuSeparator />
           <DropdownMenuItem className="text-destructive focus:text-destructive focus:bg-destructive/10" onClick={() => onDelete(task.id)}>
             <Trash2 className="mr-2 h-4 w-4" /> Delete Task
           </DropdownMenuItem>

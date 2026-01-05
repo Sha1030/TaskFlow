@@ -45,10 +45,11 @@ export default function TasksPage() {
     const tasksCollectionRef = collection(firestore, 'users', user.uid, 'tasks');
     const newDocRef = doc(tasksCollectionRef);
     
-    const newTask: Omit<Task, 'id'> & { id?: string } = {
-      ...data,
-      completed: false,
-      createdAt: serverTimestamp(),
+    const newTask: Omit<Task, 'id' | 'priority' | 'dueDate'> & { id?: string, priority: 'low' | 'medium' | 'high', dueDate?: any } = {
+        description: data.description,
+        completed: false,
+        createdAt: serverTimestamp(),
+        priority: data.priority ?? 'medium'
     };
     
     if(data.dueDate) {
@@ -74,23 +75,21 @@ export default function TasksPage() {
     deleteDocumentNonBlocking(taskRef);
   };
   
+  const updateTaskPriority = (taskId: string, priority: 'low' | 'medium' | 'high') => {
+    if (!user) return;
+    const taskRef = doc(firestore, 'users', user.uid, 'tasks', taskId);
+    updateDocumentNonBlocking(taskRef, { priority });
+  };
+
   const { activeTasks, completedTasks } = useMemo(() => {
     if (!tasks) return { activeTasks: [], completedTasks: [] };
     
     const sortedTasks = [...tasks].sort((a, b) => {
-      // Sort by due date first (nulls last)
-      const aDueDate = a.dueDate ? (a.dueDate as any).toDate().getTime() : Infinity;
-      const bDueDate = b.dueDate ? (b.dueDate as any).toDate().getTime() : Infinity;
-      if (aDueDate !== bDueDate) {
-        return aDueDate - bDueDate;
-      }
-      // Then by priority
       const aPriority = priorityOrder[a.priority] || 3;
       const bPriority = priorityOrder[b.priority] || 3;
       if (aPriority !== bPriority) {
         return aPriority - bPriority;
       }
-      // Finally by creation date
       const aCreated = a.createdAt ? (a.createdAt as any).toDate().getTime() : 0;
       const bCreated = b.createdAt ? (b.createdAt as any).toDate().getTime() : 0;
       return bCreated - aCreated;
@@ -142,12 +141,14 @@ export default function TasksPage() {
               tasks={activeTasks}
               onToggleCompletion={toggleTaskCompletion}
               onDelete={deleteTask}
+              onUpdatePriority={updateTaskPriority}
             />
             <TaskList
               title="Completed"
               tasks={completedTasks}
               onToggleCompletion={toggleTaskCompletion}
               onDelete={deleteTask}
+              onUpdatePriority={updateTaskPriority}
             />
           </div>
         </div>

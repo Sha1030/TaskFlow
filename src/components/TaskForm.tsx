@@ -35,7 +35,7 @@ export function TaskForm({ onAddTask }: TaskFormProps) {
     defaultValues: {
       description: '',
       priority: 'medium',
-      dueDate: undefined,
+      dueDate: '',
     },
   });
 
@@ -44,7 +44,6 @@ export function TaskForm({ onAddTask }: TaskFormProps) {
     form.reset();
   }
 
-  // Get today's date in YYYY-MM-DD format for the min attribute
   const today = format(new Date(), 'yyyy-MM-dd');
 
   return (
@@ -90,29 +89,19 @@ export function TaskForm({ onAddTask }: TaskFormProps) {
               <FormField
                 control={form.control}
                 name="dueDate"
-                render={({ field }) => {
-                  // We need to manage the value conversion between Date object and 'yyyy-MM-dd' string
-                  const fieldValue = field.value ? format(new Date(field.value), 'yyyy-MM-dd') : '';
-                  
-                  return (
-                    <FormItem className="flex-1">
-                      <FormLabel>Due Date</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="date"
-                          min={today}
-                          {...field}
-                          value={fieldValue}
-                          onChange={(e) => {
-                            // Pass the Date object or null to the form field
-                            const date = e.target.value ? new Date(e.target.value) : undefined;
-                            field.onChange(date);
-                          }}
-                        />
-                      </FormControl>
-                    </FormItem>
-                  );
-                }}
+                render={({ field }) => (
+                  <FormItem className="flex-1">
+                    <FormLabel>Due Date</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="date"
+                        min={today}
+                        {...field}
+                      />
+                    </FormControl>
+                     <FormMessage />
+                  </FormItem>
+                )}
               />
             </div>
             <Button type="submit" className="w-full">
