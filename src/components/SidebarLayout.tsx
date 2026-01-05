@@ -30,7 +30,7 @@ export function SidebarLayout({ children }: { children: React.ReactNode }) {
 
   const handleSignOut = async () => {
     await signOut(auth);
-    router.push('/login');
+    router.push('/');
   };
 
   const menuItems = [
