@@ -127,10 +127,7 @@ export default function DashboardPage() {
         </div>
 
         <Card>
-          <CardHeader>
-            <CardTitle>Today's Tasks</CardTitle>
-          </CardHeader>
-          <CardContent className="p-4">
+          <CardContent className="p-4 pt-4">
             {todaysTasks.length > 0 ? (
               <div className="space-y-2">
                 {todaysTasks.map((task) => (
