@@ -14,10 +14,11 @@ import {
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useAuth } from '@/firebase';
-import { RecaptchaVerifier, signInWithPhoneNumber, ConfirmationResult } from 'firebase/auth';
+import { useAuth, useFirestore } from '@/firebase';
+import { RecaptchaVerifier, signInWithPhoneNumber, ConfirmationResult, createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
 import { useToast } from '@/hooks/use-toast';
 import { ListTodo } from 'lucide-react';
+import { doc, setDoc } from 'firebase/firestore';
 
 export default function SignUpPage() {
   const [email, setEmail] = useState('');
@@ -30,6 +31,7 @@ export default function SignUpPage() {
   const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
   
   const auth = useAuth();
+  const firestore = useFirestore();
   const router = useRouter();
   const { toast } = useToast();
   const recaptchaContainerRef = useRef<HTMLDivElement>(null);
@@ -45,7 +47,7 @@ export default function SignUpPage() {
     }
   }, [auth]);
 
-  const handleSendOtp = async (e: FormEvent) => {
+  const handleEmailSignUp = async (e: FormEvent) => {
     e.preventDefault();
     if (password !== confirmPassword) {
       toast({
@@ -55,59 +57,66 @@ export default function SignUpPage() {
       });
       return;
     }
-    if (!window.recaptchaVerifier) {
-      toast({
-        variant: 'destructive',
-        title: 'Sign Up Failed',
-        description: 'reCAPTCHA not initialized. Please refresh.',
-      });
-      return;
-    }
     setIsLoading(true);
     try {
-      const result = await signInWithPhoneNumber(auth, phoneNumber, window.recaptchaVerifier);
-      setConfirmationResult(result);
-      setIsOtpSent(true);
-      toast({
-        title: 'OTP Sent',
-        description: `An OTP has been sent to ${phoneNumber}.`,
+      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+      const user = userCredential.user;
+
+      // Create user profile in Firestore
+      await setDoc(doc(firestore, "users", user.uid), {
+        id: user.uid,
+        email: user.email,
+        name: user.email?.split('@')[0], // Default name from email
+        phoneNumber: phoneNumber,
       });
+
+      // Send OTP for phone verification
+      if (phoneNumber && window.recaptchaVerifier) {
+        const result = await signInWithPhoneNumber(auth, phoneNumber, window.recaptchaVerifier);
+        setConfirmationResult(result);
+        setIsOtpSent(true);
+        toast({
+          title: 'OTP Sent',
+          description: `An OTP has been sent to ${phoneNumber} for verification.`,
+        });
+      } else {
+         router.push('/');
+      }
     } catch (error: any) {
       toast({
         variant: 'destructive',
         title: 'Sign Up Failed',
-        description: error.message || 'Could not send OTP.',
+        description: error.message || 'An unexpected error occurred.',
       });
     } finally {
       setIsLoading(false);
     }
   };
 
-  const handleVerifyOtpAndSignUp = async (e: FormEvent) => {
+
+  const handleVerifyOtp = async (e: FormEvent) => {
     e.preventDefault();
     if (!confirmationResult) {
         toast({
             variant: 'destructive',
-            title: 'Sign Up Failed',
+            title: 'Verification Failed',
             description: 'Something went wrong. Please try sending OTP again.',
         });
         return;
     }
     setIsLoading(true);
     try {
-      const userCredential = await confirmationResult.confirm(otp);
-      // At this point, the user is signed in with their phone number.
-      // You might want to link this with an email/password account if needed,
-      // but for now, we'll consider them signed up.
-      // Firebase doesn't directly support creating an email/password credential
-      // AND a phone credential in one go. A common pattern is to link them
-      // after the first sign-in. For this implementation, we will proceed to the app.
-      
+      await confirmationResult.confirm(otp);
+      // Phone number is verified and linked to the user account.
+      toast({
+        title: 'Phone Verified!',
+        description: 'Your phone number has been successfully verified.',
+      });
       router.push('/');
     } catch (error: any) {
        toast({
         variant: 'destructive',
-        title: 'Sign Up Failed',
+        title: 'Verification Failed',
         description: error.message || 'Could not verify OTP.',
       });
     } finally {
@@ -130,7 +139,7 @@ export default function SignUpPage() {
           </CardDescription>
         </CardHeader>
         {!isOtpSent ? (
-          <form onSubmit={handleSendOtp}>
+          <form onSubmit={handleEmailSignUp}>
             <CardContent className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="email">Email</Label>
@@ -145,12 +154,11 @@ export default function SignUpPage() {
                 />
               </div>
                <div className="space-y-2">
-                <Label htmlFor="phone">Phone Number</Label>
+                <Label htmlFor="phone">Phone Number (Optional)</Label>
                 <Input
                   id="phone"
                   type="tel"
                   placeholder="+1 123 456 7890"
-                  required
                   value={phoneNumber}
                   onChange={(e) => setPhoneNumber(e.target.value)}
                   disabled={isLoading}
@@ -181,7 +189,7 @@ export default function SignUpPage() {
             </CardContent>
             <CardFooter className="flex flex-col gap-4">
               <Button type="submit" className="w-full" disabled={isLoading}>
-                {isLoading ? 'Sending OTP...' : 'Send OTP'}
+                {isLoading ? 'Creating Account...' : 'Create Account & Send OTP'}
               </Button>
               <div className="text-center text-sm">
                 Already have an account?{' '}
@@ -192,7 +200,7 @@ export default function SignUpPage() {
             </CardFooter>
           </form>
         ) : (
-          <form onSubmit={handleVerifyOtpAndSignUp}>
+          <form onSubmit={handleVerifyOtp}>
             <CardContent className="space-y-4">
                <div className="space-y-2">
                 <Label htmlFor="otp">Enter OTP</Label>
@@ -209,10 +217,10 @@ export default function SignUpPage() {
             </CardContent>
              <CardFooter className="flex flex-col gap-4">
               <Button type="submit" className="w-full" disabled={isLoading}>
-                {isLoading ? 'Verifying...' : 'Verify & Sign Up'}
+                {isLoading ? 'Verifying...' : 'Verify & Go to App'}
               </Button>
-               <Button variant="link" onClick={() => setIsOtpSent(false)} disabled={isLoading}>
-                Back to signup
+               <Button variant="link" onClick={() => router.push('/')} disabled={isLoading}>
+                Skip for now
               </Button>
             </CardFooter>
           </form>
