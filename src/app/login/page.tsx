@@ -34,17 +34,39 @@ export default function LoginPage() {
   const router = useRouter();
   const { toast } = useToast();
   const recaptchaContainerRef = useRef<HTMLDivElement>(null);
+  
+  // Store recaptchaVerifier in a ref to persist across re-renders
+  const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
 
   useEffect(() => {
-    if (auth && recaptchaContainerRef.current && !window.recaptchaVerifier) {
-      window.recaptchaVerifier = new RecaptchaVerifier(auth, recaptchaContainerRef.current, {
-        'size': 'invisible',
-        'callback': () => {
-          // reCAPTCHA solved, allow signInWithPhoneNumber.
-        }
-      });
+    if (auth && !recaptchaVerifierRef.current) {
+        // Use a div that is always present for the verifier
+        const recaptchaContainer = document.createElement('div');
+        recaptchaContainer.id = 'recaptcha-container-login';
+        document.body.appendChild(recaptchaContainer);
+
+        const verifier = new RecaptchaVerifier(auth, recaptchaContainer, {
+            'size': 'invisible',
+            'callback': () => {
+              // reCAPTCHA solved
+            }
+        });
+        recaptchaVerifierRef.current = verifier;
     }
+    
+    // Cleanup function to remove the verifier and container
+    return () => {
+        if (recaptchaVerifierRef.current) {
+            recaptchaVerifierRef.current.clear(); // Clears the widget
+            const container = document.getElementById('recaptcha-container-login');
+            if (container) {
+                document.body.removeChild(container);
+            }
+            recaptchaVerifierRef.current = null;
+        }
+    };
   }, [auth]);
+
 
   const handleEmailSignIn = async (e: FormEvent) => {
     e.preventDefault();
@@ -64,7 +86,7 @@ export default function LoginPage() {
   
   const handlePhoneSignIn = async (e: FormEvent) => {
      e.preventDefault();
-    if (!window.recaptchaVerifier) {
+    if (!recaptchaVerifierRef.current) {
       toast({
         variant: 'destructive',
         title: 'Sign In Failed',
@@ -74,7 +96,7 @@ export default function LoginPage() {
     }
     setIsLoading(true);
     try {
-      const result = await signInWithPhoneNumber(auth, phoneNumber, window.recaptchaVerifier);
+      const result = await signInWithPhoneNumber(auth, phoneNumber, recaptchaVerifierRef.current);
       setConfirmationResult(result);
       setIsOtpSent(true);
       toast({

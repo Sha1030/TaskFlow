@@ -34,18 +34,37 @@ export default function SignUpPage() {
   const firestore = useFirestore();
   const router = useRouter();
   const { toast } = useToast();
-  const recaptchaContainerRef = useRef<HTMLDivElement>(null);
+  const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
 
   useEffect(() => {
-    if (auth && recaptchaContainerRef.current && !window.recaptchaVerifier) {
-      window.recaptchaVerifier = new RecaptchaVerifier(auth, recaptchaContainerRef.current, {
-        'size': 'invisible',
-        'callback': () => {
-          // reCAPTCHA solved, allow signInWithPhoneNumber.
-        }
-      });
+    if (auth && !recaptchaVerifierRef.current) {
+        // Use a div that is always present for the verifier
+        const recaptchaContainer = document.createElement('div');
+        recaptchaContainer.id = 'recaptcha-container-signup';
+        document.body.appendChild(recaptchaContainer);
+
+        const verifier = new RecaptchaVerifier(auth, recaptchaContainer, {
+            'size': 'invisible',
+            'callback': () => {
+              // reCAPTCHA solved
+            }
+        });
+        recaptchaVerifierRef.current = verifier;
     }
+
+    // Cleanup function to remove the verifier and container
+    return () => {
+        if (recaptchaVerifierRef.current) {
+            recaptchaVerifierRef.current.clear(); // Clears the widget
+            const container = document.getElementById('recaptcha-container-signup');
+            if (container) {
+                document.body.removeChild(container);
+            }
+            recaptchaVerifierRef.current = null;
+        }
+    };
   }, [auth]);
+
 
   const handleEmailSignUp = async (e: FormEvent) => {
     e.preventDefault();
@@ -71,8 +90,8 @@ export default function SignUpPage() {
       });
 
       // Send OTP for phone verification
-      if (phoneNumber && window.recaptchaVerifier) {
-        const result = await signInWithPhoneNumber(auth, phoneNumber, window.recaptchaVerifier);
+      if (phoneNumber && recaptchaVerifierRef.current) {
+        const result = await signInWithPhoneNumber(auth, phoneNumber, recaptchaVerifierRef.current);
         setConfirmationResult(result);
         setIsOtpSent(true);
         toast({
@@ -127,7 +146,6 @@ export default function SignUpPage() {
 
   return (
     <div className="flex items-center justify-center min-h-screen bg-background">
-      <div ref={recaptchaContainerRef}></div>
       <Card className="w-full max-w-md mx-4">
         <CardHeader className="text-center">
           <div className="flex justify-center items-center gap-2 mb-4">
