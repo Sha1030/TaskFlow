@@ -89,6 +89,12 @@ export default function DashboardPage() {
     deleteDocumentNonBlocking(taskRef);
   };
   
+  const updateTaskPriority = (taskId: string, priority: 'low' | 'medium' | 'high') => {
+    if (!user) return;
+    const taskRef = doc(firestore, 'users', user.uid, 'tasks', taskId);
+    updateDocumentNonBlocking(taskRef, { priority });
+  };
+  
   if (isUserLoading || areTasksLoading || !user) {
     return (
       <div className="flex-grow flex items-center justify-center">
@@ -150,6 +156,7 @@ export default function DashboardPage() {
                     task={task}
                     onToggleCompletion={toggleTaskCompletion}
                     onDelete={deleteTask}
+                    onUpdatePriority={updateTaskPriority}
                   />
                 ))}
               </div>
