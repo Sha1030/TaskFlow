@@ -109,7 +109,7 @@ export default function DashboardPage() {
           <p className="text-muted-foreground">A quick overview of your tasks for today.</p>
         </header>
 
-        <div className="lg:grid lg:grid-cols-3 lg:gap-4">
+        <div className="hidden lg:grid lg:grid-cols-3 lg:gap-4">
           <div className="flex gap-4 overflow-x-auto pb-4 lg:pb-0 lg:grid lg:grid-cols-3 lg:col-span-3">
             <Card className="min-w-[220px] flex-1 lg:min-w-0">
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
