@@ -7,7 +7,7 @@ import { TaskList } from '@/components/TaskList';
 import type { Task, TaskFormData } from '@/lib/types';
 import { useAuth, useCollection, useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { setDocumentNonBlocking, updateDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase';
-import { collection, doc, serverTimestamp } from 'firebase/firestore';
+import { collection, doc, serverTimestamp, Timestamp } from 'firebase/firestore';
 import {
   Dialog,
   DialogContent,
@@ -98,11 +98,19 @@ export default function TasksPage() {
     const tasksCollectionRef = collection(firestore, 'users', user.uid, 'tasks');
     const newDocRef = doc(tasksCollectionRef);
     
-    const newTask: Task = {
+    const newTaskData: Omit<Task, 'id'> = {
       ...data,
-      id: newDocRef.id,
       completed: false,
       createdAt: serverTimestamp(),
+    };
+
+    if (data.dueDate) {
+      newTaskData.dueDate = Timestamp.fromDate(data.dueDate);
+    }
+    
+    const newTask: Task = {
+      ...newTaskData,
+      id: newDocRef.id,
     };
     
     setDocumentNonBlocking(newDocRef, newTask, {});

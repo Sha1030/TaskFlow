@@ -21,6 +21,7 @@ import {
 import { format, isPast } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
+import type { Timestamp } from 'firebase/firestore';
 
 type TaskItemProps = {
   task: Task;
@@ -39,7 +40,7 @@ export function TaskItem({ task, onToggleCompletion, onDelete, onUpdatePriority 
   const PriorityIcon = priorityConfig[task.priority].icon;
   const priorityClassName = priorityConfig[task.priority].className;
 
-  const dueDate = task.dueDate instanceof Date ? task.dueDate : (task.dueDate as any)?.toDate();
+  const dueDate = task.dueDate instanceof Date ? task.dueDate : (task.dueDate as Timestamp)?.toDate();
 
   return (
     <>

@@ -3,7 +3,7 @@
 import { useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useCollection, useFirestore, useMemoFirebase, useUser } from '@/firebase';
-import { collection } from 'firebase/firestore';
+import { collection, Timestamp } from 'firebase/firestore';
 import type { Task } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ClipboardCheck, ListTodo, AlertCircle, Clock } from 'lucide-react';
@@ -47,7 +47,7 @@ export default function DashboardPage() {
 
     tasks.forEach(task => {
       if (!task.completed) {
-        const dueDate = task.dueDate instanceof Date ? task.dueDate : (task.dueDate as any)?.toDate();
+        const dueDate = task.dueDate instanceof Date ? task.dueDate : (task.dueDate as Timestamp)?.toDate();
         if (dueDate && isToday(dueDate)) {
           dueToday++;
           dueTodayTasks.push(task);

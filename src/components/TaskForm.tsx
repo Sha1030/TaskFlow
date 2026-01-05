@@ -14,21 +14,13 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover';
-import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Calendar } from '@/components/ui/calendar';
-import { CalendarIcon, PlusCircle } from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { format } from 'date-fns';
+import { PlusCircle } from 'lucide-react';
 
 type TaskFormProps = {
   onAddTask: (data: TaskFormData) => void;
@@ -88,39 +80,19 @@ export function TaskForm({ onAddTask }: TaskFormProps) {
           <FormField
             control={form.control}
             name="dueDate"
-            render={({ field }) => (
-              <FormItem className="flex-1">
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <FormControl>
-                      <Button
-                        variant={'outline'}
-                        className={cn(
-                          'w-full justify-start text-left font-normal',
-                          !field.value && 'text-muted-foreground'
-                        )}
-                      >
-                        <CalendarIcon className="mr-2 h-4 w-4" />
-                        {field.value ? (
-                          format(field.value, 'PPP')
-                        ) : (
-                          <span>Pick a due date</span>
-                        )}
-                      </Button>
-                    </FormControl>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-auto p-0" align="start">
-                    <Calendar
-                      mode="single"
-                      selected={field.value}
-                      onSelect={field.onChange}
-                      disabled={(date) => date < new Date(new Date().setHours(0,0,0,0))}
-                      initialFocus
+            render={({ field }) => {
+              const { value, ...rest } = field;
+              return (
+                <FormItem className="flex-1">
+                  <FormControl>
+                    <Input
+                      placeholder="Due date (e.g., MM/DD/YYYY)"
+                      {...rest}
                     />
-                  </PopoverContent>
-                </Popover>
-              </FormItem>
-            )}
+                  </FormControl>
+                </FormItem>
+              )
+            }}
           />
         </div>
         <Button type="submit" className="w-full">
