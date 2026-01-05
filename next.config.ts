@@ -30,13 +30,6 @@ const nextConfig: NextConfig = {
       },
     ],
   },
-  allowedDevOrigins: [
-      'https://*.google.com',
-      'https://*.cloud.google.com',
-      'https://*.firebase.google.com',
-      'https://*.firebaseapp.com',
-      'https://*.web.app',
-  ]
 };
 
 export default nextConfig;
