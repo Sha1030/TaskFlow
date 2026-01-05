@@ -11,6 +11,7 @@
  * The data is organized hierarchically under a top-level `users` collection.
  * Each user's data, such as their tasks, is stored in a subcollection under
  * their unique user ID document.
+ * - /users/{userId}
  * - /users/{userId}/tasks/{taskId}
  *
  * ## Key Security Decisions
@@ -87,6 +88,20 @@ service cloud.firestore {
     // ------------------------------------------------------------------------
     // Collection Rules
     // ------------------------------------------------------------------------
+    
+    /**
+     * @description Manages user profile documents. A user can create their
+     *   own profile but cannot read, update, or delete other profiles.
+     * @path /users/{userId}
+     * @allow (create) An authenticated user 'user123' can create their own
+     *   profile at `/users/user123`.
+     * @deny (get) A user cannot read another user's profile.
+     */
+    match /users/{userId} {
+      allow create: if isOwner(userId);
+      // Reads/updates to the user profile are not currently a feature.
+      // These can be enabled later if needed, e.g., allow read, update: if isOwner(userId);
+    }
 
     /**
      * @description Manages user-specific tasks. Only the owner can perform any
@@ -103,7 +118,7 @@ service cloud.firestore {
       allow get: if isOwner(userId);
       allow list: if isOwner(userId);
       allow create: if isOwner(userId) && isTaskDataConsistentOnCreate(taskId);
-      allow update: if isExistingOwner(userId) && isTaskDataConsistentOnUpdate();
+      allow update: if isOwner(userId);
       allow delete: if isExistingOwner(userId);
     }
   }
