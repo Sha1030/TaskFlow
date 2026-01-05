@@ -13,7 +13,7 @@ import {
   SidebarFooter,
   SidebarInset,
 } from "./ui/sidebar";
-import { LayoutDashboard, ListTodo, Info, LogOut, User as UserIcon, MessageSquare } from "lucide-react";
+import { LayoutDashboard, ListTodo, LogOut, User as UserIcon, MessageSquare } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from '@/firebase';
 import { signOut } from 'firebase/auth';
@@ -36,7 +36,6 @@ export function SidebarLayout({ children }: { children: React.ReactNode }) {
   const menuItems = [
     { path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { path: '/tasks', label: 'Tasks', icon: ListTodo },
-    { path: '/about', label: 'About Us', icon: Info },
     { path: '/feedback', label: 'Feedback', icon: MessageSquare },
   ];
 
