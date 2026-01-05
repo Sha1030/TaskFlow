@@ -19,11 +19,18 @@ export default function Home() {
   const [notificationPermission, setNotificationPermission] = useState('default');
   const [notifiedTaskIds, setNotifiedTaskIds] = useState<Set<string>>(new Set());
 
+  // This effect now handles all browser-specific Notification API logic.
   useEffect(() => {
+    // Ensure this runs only on the client.
     if (typeof window !== 'undefined' && 'Notification' in window) {
+      // Set initial permission state.
       setNotificationPermission(Notification.permission);
+
+      // If permission is default, we might want to prompt the user later.
+      // If it is granted, we can proceed with setting up notification checks.
     }
   }, []);
+
 
   const requestNotificationPermission = useCallback(() => {
     if (typeof window !== 'undefined' && 'Notification' in window) {
@@ -38,10 +45,8 @@ export default function Home() {
   useEffect(() => {
     if (!isUserLoading && !user) {
       router.push('/login');
-    } else if (user) {
-        requestNotificationPermission();
     }
-  }, [user, isUserLoading, router, requestNotificationPermission]);
+  }, [user, isUserLoading, router]);
 
   const tasksCollection = useMemoFirebase(() => {
     if (!user) return null;
