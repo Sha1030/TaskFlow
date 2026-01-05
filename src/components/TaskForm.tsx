@@ -31,15 +31,12 @@ import { CalendarIcon, PlusCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { Card, CardContent } from '@/components/ui/card';
-import { useState } from 'react';
 
 type TaskFormProps = {
   onAddTask: (data: TaskFormData) => void;
 };
 
 export function TaskForm({ onAddTask }: TaskFormProps) {
-  const [isCalendarOpen, setIsCalendarOpen] = useState(false);
-
   const form = useForm<TaskFormData>({
     resolver: zodResolver(taskSchema),
     defaultValues: {
@@ -100,7 +97,7 @@ export function TaskForm({ onAddTask }: TaskFormProps) {
                 render={({ field }) => (
                   <FormItem className="flex-1 flex flex-col">
                      <FormLabel>Due Date</FormLabel>
-                    <Popover open={isCalendarOpen} onOpenChange={setIsCalendarOpen}>
+                    <Popover>
                       <PopoverTrigger asChild>
                         <FormControl>
                           <Button
@@ -123,10 +120,7 @@ export function TaskForm({ onAddTask }: TaskFormProps) {
                         <Calendar
                           mode="single"
                           selected={field.value}
-                          onSelect={(date) => {
-                            field.onChange(date);
-                            setIsCalendarOpen(false);
-                          }}
+                          onSelect={field.onChange}
                           disabled={(date) => date < new Date(new Date().setHours(0,0,0,0))}
                           initialFocus
                         />
